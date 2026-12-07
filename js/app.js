@@ -87,10 +87,10 @@
     var el = $('pill'), tx = $('pill-text');
     var cls = 'pill pill-idle', text;
     if (s.blocked && s.blocked.kind === 'auth') { cls = 'pill pill-err'; text = '合言葉が違います'; }
-    else if (!s.configured) { cls = 'pill pill-warn'; text = s.unsent ? '未接続・未送信 ' + s.unsent : '未接続（端末に保存）'; }
-    else if (!s.online) { cls = 'pill pill-warn'; text = s.unsent ? 'オフライン・未送信 ' + s.unsent : 'オフライン'; }
-    else if (s.current) { cls = 'pill pill-busy'; text = '送信中 ' + Math.round(s.current.ratio * 100) + '%・残り ' + s.unsent; }
-    else if (s.unsent) { cls = s.failed ? 'pill pill-warn' : 'pill pill-busy'; text = s.failed ? '未送信 ' + s.unsent + '（再試行待ち）' : '未送信 ' + s.unsent; }
+    else if (!s.configured) { cls = 'pill pill-warn'; text = s.unsent ? '未接続・未送信 ' + s.unsent + ' 枚' : '未接続（端末に保存）'; }
+    else if (!s.online) { cls = 'pill pill-warn'; text = s.unsent ? 'オフライン・未送信 ' + s.unsent + ' 枚' : 'オフライン'; }
+    else if (s.current) { cls = 'pill pill-busy'; text = '送信中 ' + Math.round(s.current.ratio * 100) + '%・未送信 ' + s.unsent + ' 枚'; }
+    else if (s.unsent) { cls = s.failed ? 'pill pill-warn' : 'pill pill-busy'; text = s.failed ? '未送信 ' + s.unsent + ' 枚（再試行待ち）' : '未送信 ' + s.unsent + ' 枚'; }
     else if (s.photos) { cls = 'pill pill-ok'; text = 'すべて送信済み ✓'; }
     else { cls = 'pill pill-ok'; text = '準備OK'; }
     el.className = cls;
@@ -139,8 +139,20 @@
   }
   function labelStatus(p) {
     if (!p.label) return { t: '正解 未入力', c: 'warn' };
-    if (p.labelVersion > p.labelSentVersion) return p.labelErr ? { t: '正解 失敗・再試行待ち', c: 'err' } : { t: '正解 送信待ち', c: '' };
+    if (sync.photoState(p).labelPending) return p.labelErr ? { t: '正解 失敗・再試行待ち', c: 'err' } : { t: '正解 送信待ち', c: '' };
     return { t: '正解 到着確認済み ✓', c: 'ok' };
+  }
+  /** 切り出しの状態チップ。ラベルが無い写真には出さない（null） */
+  function cropStatus(p) {
+    var cs = sync.cropsOf(p);
+    if (!p.label || !cs.length) return null;
+    var done = cs.filter(function (c) { return c.state === 'verified'; }).length;
+    var skip = cs.filter(function (c) { return c.state === 'skipped'; }).length;
+    var t = '切り出し ' + (done + skip) + '/' + cs.length;
+    if (skip) t += '（PCで補う ' + skip + '）';
+    if (done + skip === cs.length && !(p.cropTrash && p.cropTrash.length)) return { t: t + (skip ? '' : ' ✓'), c: skip ? 'warn' : 'ok' };
+    if (p.cropErr) return { t: t + ' 失敗・再試行待ち', c: 'err' };
+    return { t: t, c: 'busy' };
   }
   function chip(st) { return '<span class="chip ' + st.c + '">' + esc(st.t) + '</span>'; }
   function shortId(id) { var m = /^(\d{8})_(\d{2})(\d{2})(\d{2})_([0-9a-z]{4})_(\d+)$/.exec(id); return m ? m[2] + ':' + m[3] + ' #' + m[6] : id; }
@@ -209,7 +221,7 @@
     if (!sess) return;
     var s = sync.summary();
     var msg = '撮影を終えます。';
-    if (s.unsent) msg += '\n未送信が ' + s.unsent + ' 件あります。端末に保存してあるので、アプリを開いたとき続きから送ります。';
+    if (s.unsent) msg += '\n未送信の写真が ' + s.unsent + ' 枚あります。端末に保存してあるので、アプリを開いたとき続きから送ります。';
     var unl = photosOf(sess.key).filter(function (p) { return !p.label; }).length;
     if (unl) msg += '\nラベル未入力の写真が ' + unl + ' 枚あります（一覧からあとで入力できます）。';
     confirmDialog(msg, { ok: '終える' }).then(function (ok) {
@@ -392,9 +404,9 @@
     } else {
       html += '<div class="grid">';
       shown.slice(0, 120).forEach(function (p) {
-        var ls = labelStatus(p), is = imgStatus(p);
+        var ls = labelStatus(p), is = imgStatus(p), cs = cropStatus(p);
         html += '<div class="photo-card" data-open="' + p.photoId + '"><div class="img"' + bgStyle(p) + '></div><div class="meta"><b>' + esc(shortId(p.photoId)) + '</b> ';
-        html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未入力') + '</span><div class="chips">' + chip(is) + chip(ls) + '</div></div></div>';
+        html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未入力') + '</span><div class="chips">' + chip(is) + chip(ls) + (cs ? chip(cs) : '') + '</div></div></div>';
       });
       html += '</div>';
       if (shown.length > 120) html += '<p class="sub" style="text-align:center">新しい 120 枚を表示しています</p>';
@@ -411,22 +423,25 @@
     if (!s.configured) html += '<div class="banner warn">接続設定がまだです。写真は端末に保存されています。<br><a data-go="settings">設定を開く ›</a></div>';
     else if (!s.online) html += '<div class="banner warn">オフラインです。つながると自動で続きから送ります。</div>';
     var pct = s.bytesTotal ? Math.round(100 * s.bytesSent / s.bytesTotal) : 100;
-    html += '<div class="card"><div class="stat-grid"><div><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">送信済み</div></div>';
-    html += '<div><div class="n" style="color:var(--accent)">' + s.unsent + '</div><div class="l">送信待ち</div></div>';
-    html += '<div><div class="n" style="color:' + (s.failed ? 'var(--err)' : 'var(--sub)') + '">' + s.failed + '</div><div class="l">失敗・再試行待ち</div></div></div>';
+    html += '<div class="card"><div class="stat-grid"><div><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">送信済み（枚）</div></div>';
+    html += '<div><div class="n" style="color:var(--accent)">' + s.unsent + '</div><div class="l">未送信（枚）</div></div>';
+    html += '<div><div class="n" style="color:' + (s.failed ? 'var(--err)' : 'var(--sub)') + '">' + s.failed + '</div><div class="l">失敗・再試行待ち（枚）</div></div></div>';
+    html += '<div class="breakdown"><div class="sub"><b>未送信の内訳</b>（1枚の写真は、写真 → 正解 → 切り出し の順に送ります）</div><div class="bd-row"><span>写真</span><b>' + s.imgPending + ' 枚</b></div><div class="bd-row"><span>正解データ</span><b>' + s.labelsPending + ' 枚</b></div><div class="bd-row"><span>切り出し</span><b>' + s.cropsPending + ' 個</b></div>' +
+      (s.cropsTotal ? '<div class="sub" style="margin-top:4px">切り出し 送信済み ' + s.cropsDone + ' ／ 全 ' + s.cropsTotal + ' 個' + (s.cropsSkipped ? '（うち ' + s.cropsSkipped + ' 個はPCで作ります）' : '') + '</div>' : '') + '</div>';
     html += '<div class="bar ' + (s.unsent ? '' : 'ok') + '"><i style="width:' + pct + '%"></i></div>';
     html += '<div class="row between sub" style="margin-top:6px"><span>写真 ' + U.fmtBytes(s.bytesSent) + ' / ' + U.fmtBytes(s.bytesTotal) + '</span><span>方式 ' + s.method + (s.method === 'B' ? '（直接）' : '（GAS経由）') + '</span></div>';
     html += '<div style="height:10px"></div><button id="btn-resend" class="btn block small" type="button"' + (s.configured ? '' : ' disabled') + '>今すぐ送信する</button></div>';
     var photos = store.photos();
     if (!photos.length) html += '<div class="empty">送信する写真はまだありません。</div>';
     photos.slice(0, 60).forEach(function (p) {
-      var is = imgStatus(p), ls = labelStatus(p);
+      var is = imgStatus(p), ls = labelStatus(p), cs = cropStatus(p);
       var cur = s.current && s.current.photoId === p.photoId;
       html += '<div class="card send-card" data-open="' + p.photoId + '"><div class="th"' + bgStyle(p) + '></div><div class="grow"><div class="row between"><b>' + esc(shortId(p.photoId)) + '</b><span class="sub">' + U.fmtBytes(p.size) + '</span></div>';
-      html += '<div class="chips">' + chip({ t: '写真 ' + is.t, c: is.c }) + chip(ls) + '</div>';
+      html += '<div class="chips">' + chip({ t: '写真 ' + is.t, c: is.c }) + chip(ls) + (cs ? chip(cs) : '') + '</div>';
       if (cur) html += '<div class="mini-bar"><i style="width:' + Math.round(s.current.ratio * 100) + '%"></i></div>';
       if (p.err) html += '<div class="errline">' + esc(p.err.message) + '（' + p.err.count + '回目）</div>';
       if (p.labelErr) html += '<div class="errline">正解: ' + esc(p.labelErr.message) + '</div>';
+      if (p.cropErr) html += '<div class="errline">切り出し: ' + esc(p.cropErr.message) + '（' + p.cropErr.count + '回目）</div>';
       html += '</div></div>';
     });
     if (photos.length > 60) html += '<p class="sub" style="text-align:center">新しい 60 枚を表示しています</p>';
@@ -766,13 +781,23 @@
     p.labelVersion = (p.labelVersion || 0) + 1;
     p.labelState = 'pending';
     p.labelErr = null;
+    // 各物体を元画像から切り出して、送信待ちに入れる（古い切り出しはドライブ側で捨てる）
+    busy(true, '切り出しを作っています…');
+    var cinfo;
+    try { cinfo = await PTP.crops.rebuild(p); }
+    catch (e) { cinfo = PTP.crops.markAllError(p, e); }
+    busy(false);
     await store.savePhoto(p);
     lb.dirty = false;
     var sessKey = p.sessionKey;
     $('labeler').hidden = true;
     lb.photo = null;
     sync.kick(true);
-    toast('保存しました');
+    var note = '';
+    if (cinfo.noOriginal) note += '\n原本が端末に無いため、切り出し ' + cinfo.noOriginal + ' 個はPCで作ります。';
+    if (cinfo.tooLarge) note += '\n大きすぎる枠 ' + cinfo.tooLarge + ' 個の切り出しはPCで作ります。';
+    if (cinfo.error) note += '\n切り出しを作れなかった枠が ' + cinfo.error + ' 個あります（PCで作ります）。';
+    toast('保存しました' + note, note ? 6000 : 2600);
     var next = photosOf(sessKey).slice().reverse().find(function (q) { return !q.label && q.photoId !== p.photoId; });
     if (next && activeSession() && activeSession().key === sessKey) { openLabeler(next.photoId); return; }
     if (activeSession()) showTab('capture'); else renderCurrent(true);
@@ -827,6 +852,10 @@
       }
     });
 
+    document.body.addEventListener('input', function (e) {
+      // 撮影開始画面で入れた略称は、開始前でも次回の既定値として保存する（設定画面にも反映される）
+      if (e.target.id === 'in-photographer') settings.set({ photographer: e.target.value.trim().slice(0, 8) });
+    });
     document.body.addEventListener('change', function (e) {
       var t = e.target;
       if (t.id === 'list-filter') { listFilter = t.value; renderList(); }

@@ -312,10 +312,8 @@
   };
 
   // ------------------------------------------------------------ 描画
-  function shortName(n) {
-    if (!n) return '未確認';
-    return n.length > 8 ? n.slice(0, 8) + '…' : n;
-  }
+  var FONT = '-apple-system, "Hiragino Sans", "Noto Sans JP", sans-serif';
+  var TAG_MAX = 13, TAG_MIN = 9;
 
   P.draw = function () {
     var ctx = this.ctx;
@@ -333,57 +331,127 @@
     var idx = new Map();
     order.forEach(function (b, i) { idx.set(b, i + 1); });
     var self = this;
-    var list = this.boxes.filter(function (b) { return b.id !== self.selectedId; });
     var sel = this.selected();
+    var list = this.boxes.filter(function (b) { return b !== sel; });
     if (sel) list.push(sel);
-    list.forEach(function (b) { self._drawBox(ctx, b, idx.get(b), b === sel); });
+    // 1) 枠
+    list.forEach(function (b) { self._drawFrame(ctx, b, b === sel); });
+    // 2) 名前札: 選択中を先に置き、あとの札は重なったら下へずらす
+    var placed = [];
+    this.lastTags = placed;                                   // 試験用: 直近に置いた札の位置
+    var tagOrder = (sel ? [sel] : []).concat(order.filter(function (b) { return b !== sel; }));
+    tagOrder.forEach(function (b) {
+      var t = self._layoutTag(ctx, b, idx.get(b), b === sel, placed);
+      if (t) { placed.push(t); self._drawTag(ctx, t); }
+    });
+    // 3) ハンドル（札より手前）
+    if (sel) this._drawHandles(ctx, sel);
   };
 
-  P._drawBox = function (ctx, b, n, isSel) {
+  P._screenRect = function (b) {
     var s = this.vs;
-    var x0 = b.x0 * s + this.vx, y0 = b.y0 * s + this.vy, x1 = b.x1 * s + this.vx, y1 = b.y1 * s + this.vy;
-    var named = !!b.name;
-    var col = isSel ? COLORS.sel : (named ? COLORS.ok : COLORS.warn);
+    return { x0: b.x0 * s + this.vx, y0: b.y0 * s + this.vy, x1: b.x1 * s + this.vx, y1: b.y1 * s + this.vy };
+  };
+
+  P._drawFrame = function (ctx, b, isSel) {
+    var r = this._screenRect(b);
+    var col = isSel ? COLORS.sel : (b.name ? COLORS.ok : COLORS.warn);
     ctx.save();
     ctx.lineWidth = isSel ? 3 : 2;
     ctx.strokeStyle = col;
-    ctx.setLineDash(named ? [] : [9, 6]);
-    ctx.strokeRect(x0, y0, x1 - x0, y1 - y0);
+    ctx.setLineDash(b.name ? [] : [9, 6]);
+    ctx.strokeRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
     ctx.setLineDash([]);
-    // 薄い塗り
     ctx.globalAlpha = isSel ? 0.12 : 0.08;
     ctx.fillStyle = col;
-    ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
-    ctx.globalAlpha = 1;
-    // 番号と名前
-    var text = (n != null ? n + ' ' : '') + shortName(b.name);
-    ctx.font = '700 13px -apple-system, "Hiragino Sans", sans-serif';
-    ctx.textBaseline = 'middle';
-    var tw = ctx.measureText(text).width + 14, th = 22;
-    var tx = x0, ty = y0 - th;
-    if (ty < 0) ty = y0 + 2;
-    if (tx + tw > this.cw) tx = Math.max(0, this.cw - tw);
-    ctx.fillStyle = col;
-    var r = 6;
+    ctx.fillRect(r.x0, r.y0, r.x1 - r.x0, r.y1 - r.y0);
+    ctx.restore();
+  };
+
+  P._drawHandles = function (ctx, b) {
+    ctx.save();
+    this._handles(b).forEach(function (h) {
+      ctx.beginPath();
+      ctx.arc(h.x, h.y, 9, 0, Math.PI * 2);
+      ctx.fillStyle = '#fff';
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = COLORS.sel;
+      ctx.stroke();
+    });
+    ctx.restore();
+  };
+
+  function overlaps(a, b) {
+    return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+  }
+
+  /** 「番号＋名前」を、枠の幅に収まる大きさで作る（文字を縮め、それでも入らなければ名前を「…」で切る） */
+  P._fitText = function (ctx, n, name, availW) {
+    var full = name ? (n + ' ' + name) : (n + ' 未確認');
+    var fs;
+    for (fs = TAG_MAX; fs >= TAG_MIN; fs--) {
+      ctx.font = '700 ' + fs + 'px ' + FONT;
+      if (ctx.measureText(full).width + 10 <= availW) return { text: full, fs: fs };
+    }
+    ctx.font = '700 ' + TAG_MIN + 'px ' + FONT;
+    if (name) {
+      var chars = Array.from(name);
+      for (var k = chars.length - 1; k >= 1; k--) {
+        var t = n + ' ' + chars.slice(0, k).join('') + '…';
+        if (ctx.measureText(t).width + 10 <= availW) return { text: t, fs: TAG_MIN };
+      }
+    }
+    return { text: String(n), fs: TAG_MIN };
+  };
+
+  /**
+   * 名前札の位置を決める。枠の内側の上端に置く。ほかの札と重なるときは下へずらす。画面の外にはみ出さない。
+   * 見えている部分（画面と交わる部分）を基準にするので、拡大して枠が画面から出ていても札は見える所に残る。
+   */
+  P._layoutTag = function (ctx, b, n, isSel, placed) {
+    var r = this._screenRect(b);
+    var vx0 = Math.max(r.x0, 0), vy0 = Math.max(r.y0, 0), vx1 = Math.min(r.x1, this.cw), vy1 = Math.min(r.y1, this.ch);
+    if (vx1 - vx0 < 4 || vy1 - vy0 < 4) return null;           // 画面に見えていない
+    var offX = isSel ? 11 : 2, offY = isSel ? 11 : 2;          // 選択中は四隅・辺の丸と重ならないように少し内側へ
+    var availW = Math.max(24, vx1 - vx0 - offX - 2);
+    var f = this._fitText(ctx, n, b.name, availW);
+    var tw = Math.ceil(ctx.measureText(f.text).width) + 10, th = f.fs + 8;
+    tw = Math.min(tw, Math.max(24, this.cw));
+    var tx = Math.max(0, Math.min(vx0 + offX, this.cw - tw));
+    var y0 = vy0 + offY;
+    var maxY = Math.min(this.ch - th, vy1 - th);               // 枠の内側かつ画面の内側
+    var ty = Math.min(y0, Math.max(0, maxY));
+    var tag = { id: b.id, bw: vx1 - vx0, x: tx, y: ty, w: tw, h: th, text: f.text, fs: f.fs, col: isSel ? COLORS.sel : (b.name ? COLORS.ok : COLORS.warn) };
+    var tries = 0, hit;
+    while (tries++ < 30 && (hit = placed.find(function (q) { return overlaps(tag, q); }))) {
+      var ny = hit.y + hit.h + 2;
+      if (ny > maxY) {
+        // 下に空きが無い: 右へ寄せてみる。それでもだめなら重なりを許す（札を消すよりは読めるほうがよい）
+        var nx = hit.x + hit.w + 2;
+        if (nx + tw <= Math.min(vx1, this.cw)) { tag.x = nx; tag.y = Math.min(y0, Math.max(0, maxY)); continue; }
+        tag.x = tx; tag.y = Math.min(y0, Math.max(0, maxY));
+        break;
+      }
+      tag.y = ny;
+    }
+    return tag;
+  };
+
+  P._drawTag = function (ctx, t) {
+    ctx.save();
+    var r = 5;
+    ctx.fillStyle = t.col;
     ctx.beginPath();
-    ctx.moveTo(tx + r, ty); ctx.lineTo(tx + tw - r, ty); ctx.quadraticCurveTo(tx + tw, ty, tx + tw, ty + r);
-    ctx.lineTo(tx + tw, ty + th - r); ctx.quadraticCurveTo(tx + tw, ty + th, tx + tw - r, ty + th);
-    ctx.lineTo(tx + r, ty + th); ctx.quadraticCurveTo(tx, ty + th, tx, ty + th - r);
-    ctx.lineTo(tx, ty + r); ctx.quadraticCurveTo(tx, ty, tx + r, ty); ctx.closePath();
+    ctx.moveTo(t.x + r, t.y); ctx.lineTo(t.x + t.w - r, t.y); ctx.quadraticCurveTo(t.x + t.w, t.y, t.x + t.w, t.y + r);
+    ctx.lineTo(t.x + t.w, t.y + t.h - r); ctx.quadraticCurveTo(t.x + t.w, t.y + t.h, t.x + t.w - r, t.y + t.h);
+    ctx.lineTo(t.x + r, t.y + t.h); ctx.quadraticCurveTo(t.x, t.y + t.h, t.x, t.y + t.h - r);
+    ctx.lineTo(t.x, t.y + r); ctx.quadraticCurveTo(t.x, t.y, t.x + r, t.y); ctx.closePath();
     ctx.fill();
     ctx.fillStyle = '#fff';
-    ctx.fillText(text, tx + 7, ty + th / 2 + 0.5);
-    if (isSel) {
-      this._handles(b).forEach(function (h) {
-        ctx.beginPath();
-        ctx.arc(h.x, h.y, 9, 0, Math.PI * 2);
-        ctx.fillStyle = '#fff';
-        ctx.fill();
-        ctx.lineWidth = 3;
-        ctx.strokeStyle = COLORS.sel;
-        ctx.stroke();
-      });
-    }
+    ctx.font = '700 ' + t.fs + 'px ' + FONT;
+    ctx.textBaseline = 'middle';
+    ctx.fillText(t.text, t.x + 5, t.y + t.h / 2 + 0.5);
     ctx.restore();
   };
 

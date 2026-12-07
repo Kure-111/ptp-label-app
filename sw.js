@@ -1,10 +1,10 @@
 /* service worker: アプリ本体をキャッシュして、オフラインでも開けるようにする。
  * 同じ配信元のファイルは「ネットワーク優先、だめならキャッシュ」。
  * GAS や Google への通信（別オリジン・GET 以外）には手を出さない。 */
-var CACHE = 'ptp-app-v1.0.0';
+var CACHE = 'ptp-app-v1.1.0';
 var FILES = [
   './', 'index.html', 'app.css', 'detect.js', 'manifest.webmanifest', 'drug_list.json',
-  'js/util.js', 'js/exif.js', 'js/store.js', 'js/api.js', 'js/sync.js', 'js/labeler.js', 'js/app.js',
+  'js/util.js', 'js/exif.js', 'js/store.js', 'js/api.js', 'js/crops.js', 'js/sync.js', 'js/labeler.js', 'js/app.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'
 ];
 

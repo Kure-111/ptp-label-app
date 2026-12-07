@@ -65,13 +65,18 @@
   function open() {
     if (dbp) return dbp;
     dbp = new Promise(function (resolve, reject) {
-      var req = indexedDB.open(DB_NAME, 1);
-      req.onupgradeneeded = function () {
+      var req = indexedDB.open(DB_NAME, 2);
+      req.onupgradeneeded = function (ev) {
         var db = req.result;
-        db.createObjectStore('photos', { keyPath: 'photoId' });   // 撮影ごとのメタ（小さい）
-        db.createObjectStore('blobs', { keyPath: 'photoId' });    // JPEG 原本
-        db.createObjectStore('views', { keyPath: 'photoId' });    // ラベル付け用の縮小画像
-        db.createObjectStore('sessions', { keyPath: 'key' });
+        if (ev.oldVersion < 1) {
+          db.createObjectStore('photos', { keyPath: 'photoId' });   // 撮影ごとのメタ（小さい）
+          db.createObjectStore('blobs', { keyPath: 'photoId' });    // JPEG 原本
+          db.createObjectStore('views', { keyPath: 'photoId' });    // ラベル付け用の縮小画像
+          db.createObjectStore('sessions', { keyPath: 'key' });
+        }
+        if (ev.oldVersion < 2) {
+          db.createObjectStore('crops', { keyPath: 'key' });        // 送信待ちの切り出し PNG
+        }
       };
       req.onsuccess = function () { resolve(req.result); };
       req.onerror = function () { reject(req.error); };
@@ -141,6 +146,15 @@
     },
     getView: function (photoId) {
       return tx('views', 'readonly', function (s) { return s.get(photoId); }).then(function (r) { return r ? r.blob : null; });
+    },
+    putCrop: function (key, blob) {
+      return tx('crops', 'readwrite', function (s) { return s.put({ key: key, blob: blob }); });
+    },
+    getCrop: function (key) {
+      return tx('crops', 'readonly', function (s) { return s.get(key); }).then(function (r) { return r ? r.blob : null; });
+    },
+    deleteCrop: function (key) {
+      return tx('crops', 'readwrite', function (s) { return s.delete(key); });
     }
   };
 

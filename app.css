@@ -200,6 +200,8 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .send-card { display: flex; gap: 12px; }
 .send-card .th { flex: none; width: 64px; height: 64px; border-radius: 10px; background: var(--card2) center/cover no-repeat; border: 1px solid var(--line); }
 .send-card .errline { color: var(--err); font-size: 12.5px; margin-top: 4px; word-break: break-all; }
+.breakdown { margin: 4px 0 10px; padding: 10px 12px; background: var(--card2); border-radius: 12px; font-size: 13px; }
+.breakdown .bd-row { display: flex; justify-content: space-between; padding: 3px 0; }
 .mini-bar { height: 5px; background: var(--card2); border-radius: 3px; overflow: hidden; margin-top: 6px; }
 .mini-bar > i { display: block; height: 100%; background: var(--accent); width: 0; }
 
@@ -248,7 +250,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
   background: var(--card2); font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
 }
 .name-btn.empty { border-color: var(--warn); color: var(--warn); }
-.name-btn .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.name-btn .nm { white-space: normal; word-break: break-all; line-height: 1.35; }   /* 長い薬剤名も全文を折り返して出す */
 .lb-panel .opts { display: grid; grid-template-columns: 1fr 1fr auto; gap: 8px; margin-top: 8px; align-items: center; }
 .lb-foot {
   flex: none; display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -280,8 +282,9 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .dialog-btns { display: flex; gap: 10px; }
 .dialog-btns .btn { flex: 1; }
 .toast {
+  white-space: pre-line;
   position: fixed; left: 50%; bottom: calc(var(--tab-h) + var(--sab) + 18px); transform: translateX(-50%); z-index: 60;
-  background: rgba(30, 30, 32, 0.94); color: #fff; padding: 10px 18px; border-radius: 999px; font-size: 14px; font-weight: 600;
+  background: rgba(30, 30, 32, 0.94); color: #fff; padding: 10px 18px; border-radius: 18px; font-size: 14px; font-weight: 600;
   max-width: 88vw; text-align: center; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.4);
 }
 .busy { background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; z-index: 50; }

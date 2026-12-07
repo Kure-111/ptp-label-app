@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var PTP = (window.PTP = window.PTP || {});
-  PTP.VERSION = '1.0.0';
+  PTP.VERSION = '1.1.0';
 
   function pad(n, w) {
     var s = String(n);
@@ -118,11 +118,42 @@
 
   function utf8Len(s) { return new TextEncoder().encode(s).length; }
 
+  // ------------------------------------------------------------ 切り出し（設計書 §15.1）
+  var CROP_MAX_PIXELS = 16000000;      // これを超える枠は切り出さない（iPhone のキャンバス上限 約1,680万画素）
+  var CROP_ROOT = '薬剤別';
+  var FULLWIDTH = { '/': '／', '\\': '＼', ':': '：', '*': '＊', '?': '？', '"': '＂', '<': '＜', '>': '＞', '|': '｜' };
+
+  /** 薬剤別フォルダの名前。Drive・Windows で困る文字は全角へ。自由入力は「【一覧外】」を前置き。
+   *  gas/Code.gs・mock/mock_gas.py・tools/convert_png.py に同じ規則がある（tools/tests/crop_name_cases.json で一致を確認） */
+  function cropDirName(name, source) {
+    var n = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '');
+    n = n.replace(/[\\/:*?"<>|]/g, function (c) { return FULLWIDTH[c]; });
+    n = n.replace(/^[ 　]+|[ 　]+$/g, '');
+    n = Array.from(n).slice(0, 100).join('');
+    n = n.replace(/^[ 　]+|[ 　]+$/g, '');
+    n = n.replace(/^\.+/, function (m) { return new Array(m.length + 1).join('．'); });
+    n = n.replace(/\.+$/, function (m) { return new Array(m.length + 1).join('．'); });
+    if (!n) n = '名称なし';
+    return source === 'free' ? '【一覧外】' + n : n;
+  }
+  function cropFileName(photoId, index, side) { return photoId + '_' + pad(index, 2) + '_' + side + '.png'; }
+  /** ドライブのルートからの相対パス（正解JSONの crop_file） */
+  function cropRelPath(o, purpose, photoId, index) {
+    return CROP_ROOT + '/' + cropDirName(o.name, o.nameSource) + '/' + o.form + '/' + purpose + '/' + cropFileName(photoId, index, o.side);
+  }
+  /** 正解JSON・切り出しで共通の bbox（整数・画像内に収める） */
+  function bboxInt(o, W, H) {
+    function c(v, lo, hi) { return Math.max(lo, Math.min(hi, Math.round(v))); }
+    var x0 = c(o.x0, 0, W), y0 = c(o.y0, 0, H), x1 = c(o.x1, 0, W), y1 = c(o.y1, 0, H);
+    return [Math.min(x0, x1), Math.min(y0, y1), Math.max(x0, x1), Math.max(y0, y1)];
+  }
+
   PTP.util = {
     pad: pad, isoLocal: isoLocal, ymd: ymd, hms: hms, randHex: randHex,
     normalizeQuery: normalizeQuery, orderBoxes: orderBoxes, median: median,
     fmtBytes: fmtBytes, esc: esc, b64urlEncode: b64urlEncode, b64urlDecode: b64urlDecode,
-    sleep: sleep, sha256Hex: sha256Hex, utf8Len: utf8Len
+    sleep: sleep, sha256Hex: sha256Hex, utf8Len: utf8Len,
+    CROP_MAX_PIXELS: CROP_MAX_PIXELS, cropDirName: cropDirName, cropFileName: cropFileName, cropRelPath: cropRelPath, bboxInt: bboxInt
   };
 
   /** 小さなイベント中継 */
