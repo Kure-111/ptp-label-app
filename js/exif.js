@@ -8,9 +8,10 @@
    * 戻り値: {ok, orientation(1-8), rawWidth, rawHeight, width, height, dateTime(string|null)}
    *   width/height は EXIF の向きを適用した後（向き 5〜8 は幅と高さを入れ替える）。
    */
-  function parse(buf) {
+  function parse(buf, maxLen) {
     var out = { ok: false, orientation: 1, rawWidth: null, rawHeight: null, width: null, height: null, dateTime: null };
-    var dv = new DataView(buf);
+    var byteLen = maxLen ? Math.min(buf.byteLength, maxLen) : buf.byteLength;
+    var dv = new DataView(buf, 0, byteLen);
     var len = dv.byteLength;
     if (len < 4 || dv.getUint16(0) !== 0xFFD8) return out;
     var off = 2;

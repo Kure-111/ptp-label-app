@@ -22,14 +22,16 @@
  *   trashFiles            古い切り出しをゴミ箱へ（このアプリが作った 薬剤別/ 配下のファイルだけ）
  */
 
-var VERSION = '1.1.0';
+var VERSION = '1.2.0';
 var ROOT_NAME = 'PTP撮影データ';
 var DIR_PHOTOS = '元写真';       // 写真全体と正解（複数薬剤評価・再切り出し用）: 元写真/{用途}/{日付_Snn}/
 var DIR_CROPS = '薬剤別';        // 枠ごとの切り出し: 薬剤別/{薬剤名}/{フル|断片}/{用途}/{写真ID}_{番号2桁}_{表|裏}.png
 var CROP_MARK = 'ptp-capture-crop';   // アプリが作った切り出しの印（Drive の説明欄）。trashFiles はこの印があるものしか消さない
 var FORMS = ['フル', '断片'];
 var SIDES = ['表', '裏'];
-var PURPOSES = ['評価用', '学習用', '未定'];
+var PURPOSES = ['複数評価', '単剤評価', '学習用', '未定'];
+var LEGACY_PURPOSES = { '評価用': '複数評価' };   // 旧クライアントの用途名。受け取ったら新しい名前に読み替える（既存の 評価用 フォルダは消さない・動かさない）
+var LEGACY_PURPOSE_DIRS = ['評価用'];             // 旧バージョンが作った元写真/ 配下の用途フォルダ（既存セッションの探索にだけ使う）
 var FAIL_LIMIT = 20;          // 10 分間にこの回数を超えて失敗したら一時拒否
 var FAIL_WINDOW_SEC = 600;
 var TZ = 'Asia/Tokyo';
@@ -130,9 +132,15 @@ function checkPass_(pass) {
 
 // ---------------------------------------------------------------- 入力検査
 
+/** 用途を検査して返す。旧名（評価用）は 複数評価 に読み替える */
 function checkPurpose_(purpose) {
+  purpose = String(purpose == null ? '' : purpose);
+  if (Object.prototype.hasOwnProperty.call(LEGACY_PURPOSES, purpose)) purpose = LEGACY_PURPOSES[purpose];
   if (PURPOSES.indexOf(purpose) < 0) throw err_('bad_request', '用途が不正です。');
   return purpose;
+}
+function isLegacyPurpose_(purpose) {
+  return Object.prototype.hasOwnProperty.call(LEGACY_PURPOSES, String(purpose == null ? '' : purpose));
 }
 function checkSessionId_(id) {
   if (!/^\d{8}_S\d{2,3}$/.test(String(id))) throw err_('bad_request', 'セッションIDが不正です。');
@@ -184,11 +192,14 @@ function readmeText_() {
     '      枠ごとの切り出し。撮影の場でアプリが元画像から切り出して送る（余白0・リサイズなし・PNG）。',
     '      薬剤名は一覧の表記そのまま（「/」などフォルダ名に使えない文字は全角に置換）。一覧に無い名前は「【一覧外】名前」。',
     '  元写真/{用途}/{撮影日_Snn}/ images, labels, png, session.json',
-    '      写真全体と正解（複数薬剤の評価・再切り出し用）。用途は 評価用 / 学習用 / 未定。',
+    '      写真全体と正解（複数薬剤の評価・単剤の評価・再切り出し用）。用途は 複数評価 / 単剤評価 / 学習用 / 未定。',
+    '      （旧バージョンの 評価用 は 複数評価 と同じ意味。すでにある 評価用 フォルダはそのまま残してある）',
+    '      単剤評価 は 1枚に1薬剤だけが写る写真（正解JSON の scene が「単剤」、物体は必ず1つ）。',
     '      images/  JPEG 原本（無加工。EXIF の向きは未適用のまま）',
     '      labels/  正解 JSON（写真IDと同名）。各物体に crop_file / crop_drive_id / crop_status がある',
     '      png/     PC の tools/convert_png.py が作る PNG（EXIF の向きを適用済み）',
     '      session.json  セッション情報（用途・撮影者・端末・開始時刻）',
+    '正解 JSON の scene: 「単剤」（用途が単剤評価）または「複数」（それ以外）。',
     '',
     '正解 JSON の座標: JPEG の EXIF 向きを適用した後の画素座標 [x0,y0,x1,y1]（PIL の crop と同じ）。',
     'width / height も向き適用後。切り出しも同じ座標（余白0）。',
@@ -203,7 +214,7 @@ function readmeText_() {
 
 /** 用途/セッションのフォルダ（images, labels）を返す。ID は 6 時間キャッシュ。 */
 function sessionFolders_(props, purpose, sessionId, create) {
-  checkPurpose_(purpose);
+  purpose = checkPurpose_(purpose);
   checkSessionId_(sessionId);
   var cache = CacheService.getScriptCache();
   var key = 'sf:' + purpose + ':' + sessionId;
@@ -221,10 +232,23 @@ function sessionFolders_(props, purpose, sessionId, create) {
   var root = getRoot_(props);
   var photos = root.getFoldersByName(DIR_PHOTOS);
   if (!photos.hasNext()) throw err_('bad_request', 'セッションが見つかりません（元写真フォルダなし）。');
-  var pf = photos.next().getFoldersByName(purpose);
-  if (!pf.hasNext()) throw err_('bad_request', 'セッションが見つかりません（用途フォルダなし）。');
-  var sf = pf.next().getFoldersByName(sessionId);
-  if (!sf.hasNext()) throw err_('bad_request', 'セッションが見つかりません。');
+  var photosDir = photos.next();
+  var sf = null;
+  var pf = photosDir.getFoldersByName(purpose);
+  if (pf.hasNext()) {
+    var cand = pf.next().getFoldersByName(sessionId);
+    if (cand.hasNext()) sf = cand;
+  }
+  // 複数評価 のセッションが、旧バージョンの 評価用 フォルダにある場合（改名前に始めたセッション）
+  if (!sf && purpose === '複数評価') {
+    for (var li = 0; li < LEGACY_PURPOSE_DIRS.length && !sf; li++) {
+      var lf = photosDir.getFoldersByName(LEGACY_PURPOSE_DIRS[li]);
+      if (!lf.hasNext()) continue;
+      var cand2 = lf.next().getFoldersByName(sessionId);
+      if (cand2.hasNext()) sf = cand2;
+    }
+  }
+  if (!sf) throw err_('bad_request', 'セッションが見つかりません。');
   var dir = sf.next();
   var images = childFolder_(dir, 'images');
   var labels = childFolder_(dir, 'labels');
@@ -255,7 +279,7 @@ function startSession_(props, body) {
     var known = sp.getProperty('ck_' + clientKey);
     if (known) {
       var parts = known.split('|');
-      if (parts.length === 2) return { sessionId: parts[1], purpose: parts[0], existing: true };
+      if (parts.length === 2) return { sessionId: parts[1], purpose: checkPurpose_(parts[0]), existing: true };
     }
   }
 
@@ -264,16 +288,27 @@ function startSession_(props, body) {
   try {
     var root = getRoot_(props);
     ensureReadme_(root);
-    var pFolder = childFolder_(childFolder_(root, DIR_PHOTOS), purpose);
+    var photosDir = childFolder_(root, DIR_PHOTOS);
+    var pFolder = childFolder_(photosDir, purpose);
     childFolder_(root, DIR_CROPS);
     var date = Utilities.formatDate(new Date(), TZ, 'yyyyMMdd');
     var maxN = 0;
-    var it = pFolder.getFolders();
     var re = new RegExp('^' + date + '_S(\\d+)$');
-    while (it.hasNext()) {
-      var m = re.exec(it.next().getName());
-      if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+    var scan = [pFolder];
+    if (purpose === '複数評価') {
+      // 旧 評価用 フォルダの既存セッションと番号が重ならないようにする（旧セッションを 複数評価 として探索するため）
+      LEGACY_PURPOSE_DIRS.forEach(function (d) {
+        var lf = photosDir.getFoldersByName(d);
+        if (lf.hasNext()) scan.push(lf.next());
+      });
     }
+    scan.forEach(function (folder) {
+      var it = folder.getFolders();
+      while (it.hasNext()) {
+        var m = re.exec(it.next().getName());
+        if (m) maxN = Math.max(maxN, parseInt(m[1], 10));
+      }
+    });
     var n = maxN + 1;
     var sessionId = date + '_S' + (n < 10 ? '0' + n : String(n));
     var dir = pFolder.createFolder(sessionId);
@@ -451,6 +486,15 @@ function saveLabel_(props, body) {
   var obj;
   try { obj = JSON.parse(text); } catch (ex) { throw err_('bad_request', 'JSON として読めません。'); }
   if (!obj || obj.photo_id !== photoId) throw err_('bad_request', 'photo_id が一致しません。');
+  if (isLegacyPurpose_(body.purpose) || isLegacyPurpose_(obj.purpose)) {
+    // 旧クライアント: 用途名を読み替え、切り出しのパスも 複数評価 に直し、scene を補う
+    obj.purpose = checkPurpose_(obj.purpose);
+    if (!obj.scene) obj.scene = '複数';
+    (obj.objects || []).forEach(function (o) {
+      if (o && typeof o.crop_file === 'string') o.crop_file = o.crop_file.replace(/^(薬剤別\/.+\/(?:フル|断片)\/)評価用\//, '$1複数評価/');
+    });
+    text = JSON.stringify(obj, null, 2);
+  }
   var file = writeText_(f.labels, photoId + '.json', text);
   return { size: utf8Len_(text), fileId: file.getId() };
 }
@@ -460,8 +504,12 @@ function saveSessionJson_(props, body) {
   var text = String(body.json || '');
   var obj;
   try { obj = JSON.parse(text); } catch (ex) { throw err_('bad_request', 'JSON として読めません。'); }
-  if (!obj || obj.session_id !== body.sessionId || obj.purpose !== body.purpose) {
+  if (!obj || obj.session_id !== body.sessionId || checkPurpose_(obj.purpose) !== checkPurpose_(body.purpose)) {
     throw err_('bad_request', 'session_id / purpose が一致しません。');
+  }
+  if (isLegacyPurpose_(obj.purpose)) {
+    obj.purpose = checkPurpose_(obj.purpose);
+    text = JSON.stringify(obj, null, 2);
   }
   writeText_(f.dir, 'session.json', text);
   return { size: utf8Len_(text) };

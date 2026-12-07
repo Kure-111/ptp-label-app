@@ -7,7 +7,9 @@
 
   var CHUNK_B = 4 * 1024 * 1024;          // 256KiB の倍数（方式B）
   var CHUNK_A = 6 * 256 * 1024;           // 1.5MiB（方式A。base64 で約2MB）
-  var running = { image: false, label: false, crop: false, session: false };
+  var running = { image: false, label: false, crop: 0, session: false };
+  var inFlightCrops = new Set();          // 並列送信中の切り出し key
+  var trashingPhotos = new Set();         // trashStep 実行中の photoId
   var progress = { photoId: null, ratio: 0 };
   var blocked = null;                      // {kind:'auth'|'locked', message}
   var timer = null;
@@ -57,7 +59,7 @@
         side: o.side,
         box_source: o.boxSource,
         confidence: '人手',
-        crop_file: c ? c.file : U.cropRelPath(o, p.purpose, p.photoId, i + 1),
+        crop_file: c ? U.normCropFile(c.file) : U.cropRelPath(o, p.purpose, p.photoId, i + 1),
         crop_drive_id: c && c.state === 'verified' ? c.driveId : null,
         crop_status: cropStatusOf(c),
         note: o.note || ''
@@ -72,7 +74,8 @@
       order_rule: '上段右→左、下段右→左',
       photo_id: p.photoId,
       session_id: sess.remoteId,
-      purpose: sess.purpose,
+      purpose: U.normPurpose(sess.purpose),
+      scene: U.sceneOf(sess.purpose),
       captured_at: p.capturedAt,
       labeled_at: L.labeledAt,
       photographer: sess.photographer,
@@ -92,7 +95,7 @@
     return {
       schema_version: 1,
       session_id: s.remoteId,
-      purpose: s.purpose,
+      purpose: U.normPurpose(s.purpose),
       photographer: s.photographer,
       device_id: settings.get().deviceId,
       device: navigator.userAgent.slice(0, 300),
@@ -110,7 +113,7 @@
     if (s.remoteId) return Promise.resolve(s);
     if (sessionPromises[key]) return sessionPromises[key];
     var pr = api.call('startSession', {
-      purpose: s.purpose, photographer: s.photographer, deviceId: settings.get().deviceId,
+      purpose: U.normPurpose(s.purpose), photographer: s.photographer, deviceId: settings.get().deviceId,
       device: navigator.userAgent.slice(0, 300), startedAt: s.startedAt, clientKey: s.key, appVersion: PTP.VERSION
     }).then(function (r) {
       s.remoteId = r.sessionId;
@@ -262,12 +265,12 @@
       save: function () { return store.savePhoto(p); },
       create: function (total) {
         return api.call('createUploadSession', {
-          purpose: sess.purpose, sessionId: sess.remoteId, photoId: p.photoId, size: total, origin: location.origin
+          purpose: U.normPurpose(sess.purpose), sessionId: sess.remoteId, photoId: p.photoId, size: total, origin: location.origin
         });
       },
       callA: function (start, total, data) {
         return api.call('uploadBase64', {
-          purpose: sess.purpose, sessionId: sess.remoteId, photoId: p.photoId, total: total, offset: start, data: data
+          purpose: U.normPurpose(sess.purpose), sessionId: sess.remoteId, photoId: p.photoId, total: total, offset: start, data: data
         }, { timeoutMs: 120000 });
       },
       progress: function (ratio) { setProgress(p, ratio); }
@@ -286,7 +289,7 @@
       setProgress(p, p.img.offset ? p.img.offset / blob.size : 0);
       return sendBlob(imageTarget(p, sess), blob);
     }).then(function () {
-      return api.call('verifyFile', { purpose: sess.purpose, sessionId: sess.remoteId, photoId: p.photoId, kind: 'image' });
+      return api.call('verifyFile', { purpose: U.normPurpose(sess.purpose), sessionId: sess.remoteId, photoId: p.photoId, kind: 'image' });
     }).then(function (v) {
       if (v.exists && Number(v.size) === blob.size) {
         p.img.state = 'verified'; p.img.verifiedAt = now(); p.err = null;
@@ -323,7 +326,7 @@
   // ------------------------------------------------------------ 切り出し
   function cropBody(p, it) {
     return {
-      purpose: p.purpose, photoId: p.photoId, index: it.index, drugName: it.name, nameSource: it.nameSource,
+      purpose: U.normPurpose(p.purpose), photoId: p.photoId, index: it.index, drugName: it.name, nameSource: it.nameSource,
       form: it.form, side: it.side
     };
   }
@@ -354,35 +357,43 @@
     });
   }
 
-  function processCrop(p) {
-    return trashStep(p).then(function () {
-      if (p.cropTrash && p.cropTrash.length) return null;           // 残りは次の周で
-      var it = cropsOf(p).find(function (c) { return !cropTerminal(c); });
-      if (!it) return null;
-      return store.getCrop(it.key).then(function (blob) {
-        if (!blob) {
-          it.state = 'skipped'; it.status = 'skipped_error'; it.err = '端末内に切り出しがありません';
+  function cropConcurrency() {
+    var s = settings.get();
+    var eff = settings.effectiveMethod();
+    // 自動モードで直接 PUT の成否が未確定な間は、CORS 判定がぶれないよう 1 並列で試す
+    if (eff === 'B' && s.method === 'auto' && s.bOkFor !== s.gasUrl) return 1;
+    return eff === 'B' ? 3 : 2;
+  }
+
+  function processCropTask(task) {
+    var p = task.photo;
+    if (task.trashOnly) {
+      return trashStep(p).then(function () { return sweepOne(p); });
+    }
+    var it = task.item;
+    return store.getCrop(it.key).then(function (blob) {
+      if (!blob) {
+        it.state = 'skipped'; it.status = 'skipped_error'; it.err = '端末内に切り出しがありません';
+        return store.savePhoto(p);
+      }
+      var T = cropTarget(p, it);
+      var step = it.state === 'sent' ? Promise.resolve() : sendBlob(T, blob);
+      return step.then(function () {
+        return api.call('verifyCrop', cropBody(p, it));
+      }).then(function (v) {
+        if (!(v.exists && Number(v.size) === blob.size)) {
+          it.state = 'queued'; it.uri = null; it.offset = 0;
+          return store.savePhoto(p).then(function () { throw mkErr('server', '切り出しの到着確認で大きさが合いませんでした。送り直します。'); });
+        }
+        if (cropsOf(p).indexOf(it) < 0) {
+          // 送っている間に再保存されて、この切り出しは不要になった: ドライブ上のものを消す
+          if (v.fileId) p.cropTrash = Array.from(new Set((p.cropTrash || []).concat([v.fileId])));
           return store.savePhoto(p);
         }
-        var T = cropTarget(p, it);
-        var step = it.state === 'sent' ? Promise.resolve() : sendBlob(T, blob);
-        return step.then(function () {
-          return api.call('verifyCrop', cropBody(p, it));
-        }).then(function (v) {
-          if (!(v.exists && Number(v.size) === blob.size)) {
-            it.state = 'queued'; it.uri = null; it.offset = 0;
-            return store.savePhoto(p).then(function () { throw mkErr('server', '切り出しの到着確認で大きさが合いませんでした。送り直します。'); });
-          }
-          if (cropsOf(p).indexOf(it) < 0) {
-            // 送っている間に再保存されて、この切り出しは不要になった: ドライブ上のものを消す
-            if (v.fileId) p.cropTrash = Array.from(new Set((p.cropTrash || []).concat([v.fileId])));
-            return store.savePhoto(p);
-          }
-          it.state = 'verified'; it.status = 'sent'; it.driveId = v.fileId || null; it.size = blob.size; it.err = null;
-          it.uri = null; it.offset = 0;
-          p.cropErr = null;
-          return store.deleteCrop(it.key).then(function () { return store.savePhoto(p); });
-        });
+        it.state = 'verified'; it.status = 'sent'; it.driveId = v.fileId || null; it.size = blob.size; it.err = null;
+        it.uri = null; it.offset = 0;
+        p.cropErr = null;
+        return store.deleteCrop(it.key).then(function () { return store.savePhoto(p); });
       });
     }).then(function () { return sweepOne(p); });
   }
@@ -393,9 +404,9 @@
     return ensureRemote(p.sessionKey).then(function (s) {
       sess = s;
       text = JSON.stringify(buildLabelJson(p, sess), null, 2);
-      return api.call('saveLabel', { purpose: sess.purpose, sessionId: sess.remoteId, photoId: p.photoId, json: text });
+      return api.call('saveLabel', { purpose: U.normPurpose(sess.purpose), sessionId: sess.remoteId, photoId: p.photoId, json: text });
     }).then(function () {
-      return api.call('verifyFile', { purpose: sess.purpose, sessionId: sess.remoteId, photoId: p.photoId, kind: 'label' });
+      return api.call('verifyFile', { purpose: U.normPurpose(sess.purpose), sessionId: sess.remoteId, photoId: p.photoId, kind: 'label' });
     }).then(function (v) {
       if (!v.exists || Number(v.size) !== U.utf8Len(text)) throw mkErr('server', '正解JSONの到着確認で大きさが合いませんでした。');
       p.labelSentVersion = ver;
@@ -409,7 +420,7 @@
   function processSession(s) {
     return ensureRemote(s.key).then(function (r) {
       var text = JSON.stringify(buildSessionJson(r), null, 2);
-      return api.call('saveSessionJson', { purpose: r.purpose, sessionId: r.remoteId, json: text }).then(function () {
+      return api.call('saveSessionJson', { purpose: U.normPurpose(r.purpose), sessionId: r.remoteId, json: text }).then(function () {
         r.endSent = true;
         return store.saveSession(r);
       });
@@ -427,11 +438,25 @@
       return p.label && p.img.state === 'verified' && labelPending(p) && ready(p.labelErr);
     }) || null;
   }
-  /** 切り出しは、写真 → 正解JSON のあとに送る（この版の正解JSONが届いてから） */
-  function pickCrop() {
-    return oldestFirst().find(function (p) {
-      return p.label && p.img.state === 'verified' && p.labelSentVersion >= p.labelVersion && cropsWork(p) && ready(p.cropErr);
-    }) || null;
+  /** 切り出しは、写真 → 正解JSON のあとに送る（この版の正解JSONが届いてから）。並列送信対応 */
+  function pickCropTask() {
+    var list = oldestFirst();
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!(p.label && p.img.state === 'verified' && p.labelSentVersion >= p.labelVersion && ready(p.cropErr))) continue;
+      if (p.cropTrash && p.cropTrash.length) {
+        if (trashingPhotos.has(p.photoId)) continue;
+        return { photo: p, trashOnly: true };
+      }
+      var cs = cropsOf(p);
+      for (var k = 0; k < cs.length; k++) {
+        var c = cs[k];
+        if (!cropTerminal(c) && c.state !== 'building' && !inFlightCrops.has(c.key)) {
+          return { photo: p, item: c, trashOnly: false };
+        }
+      }
+    }
+    return null;
   }
   function pickSession() {
     return store.sessions().find(function (s) { return s.endedAt && !s.endSent && (!s.err || s.err.nextAt <= now()); }) || null;
@@ -450,17 +475,48 @@
     return save(target);
   }
 
+  function pumpCrops() {
+    if (!settings.configured() || blocked) return;
+    if (navigator.onLine === false) return;
+    var limit = cropConcurrency();
+    while (running.crop < limit) {
+      var task = pickCropTask();
+      if (!task) break;
+      running.crop++;
+      if (task.trashOnly) trashingPhotos.add(task.photo.photoId);
+      else inFlightCrops.add(task.item.key);
+      (function (t) {
+        processCropTask(t).then(null, function (e) {
+          return handleError(t.photo, 'cropErr', e, store.savePhoto);
+        }).then(function () {
+          if (t.trashOnly) trashingPhotos.delete(t.photo.photoId);
+          else inFlightCrops.delete(t.item.key);
+          running.crop--;
+          PTP.emit('sync', {});
+          // 切り出し完了後、最終版正解 JSON の再送や残りの切り出しを待たずに即起動する
+          pump('crop');
+          pump('label');
+          scheduleNext();
+        }, function () {
+          if (t.trashOnly) trashingPhotos.delete(t.photo.photoId);
+          else inFlightCrops.delete(t.item.key);
+          running.crop--;
+        });
+      })(task);
+    }
+  }
+
   function pump(kind) {
+    if (kind === 'crop') { pumpCrops(); return; }
     if (running[kind]) return;
     if (!settings.configured() || blocked) return;
     if (navigator.onLine === false) return;
-    var task = kind === 'image' ? pickImage() : kind === 'label' ? pickLabel() : kind === 'crop' ? pickCrop() : pickSession();
+    var task = kind === 'image' ? pickImage() : kind === 'label' ? pickLabel() : pickSession();
     if (!task) return;
     running[kind] = true;
     var run, field, save;
     if (kind === 'image') { run = processImage; field = 'err'; save = store.savePhoto; }
     else if (kind === 'label') { run = processLabel; field = 'labelErr'; save = store.savePhoto; }
-    else if (kind === 'crop') { run = processCrop; field = 'cropErr'; save = store.savePhoto; }
     else { run = processSession; field = 'err'; save = store.saveSession; }
     run(task).then(null, function (e) {
       if (kind === 'image' && progress.photoId === task.photoId) progress.photoId = null;
@@ -469,6 +525,10 @@
       running[kind] = false;
       PTP.emit('sync', {});
       pump(kind);
+      // ステージ間の即時ハンドオフ（20秒タイマー待ちを解消）:
+      // 写真完了 → 正解 JSON を即開始 / 正解 JSON 完了 → 切り出しを即開始
+      if (kind === 'image') pump('label');
+      else if (kind === 'label') pump('crop');
       scheduleNext();
     }, function () {
       running[kind] = false;
@@ -499,6 +559,12 @@
       });
       store.sessions().forEach(function (s) { if (s.err) s.err.nextAt = 0; });
       if (blocked && blocked.kind !== 'auth') blocked = null;
+    }
+    // 未作成（state='building'）の切り出しがあれば裏で順次作成する（オフライン・再起動後も再開）
+    if (PTP.crops && PTP.crops.enqueueBuild) {
+      oldestFirst().forEach(function (p) {
+        if (cropsOf(p).some(function (c) { return c.state === 'building'; })) PTP.crops.enqueueBuild(p.photoId);
+      });
     }
     pump('image'); pump('label'); pump('crop'); pump('session');
     sweep();

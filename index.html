@@ -19,22 +19,22 @@
 <body>
 <div id="app">
   <header id="topbar">
-    <div class="title"><span id="title-text">撮影</span></div>
-    <button id="pill" class="pill pill-idle" type="button" aria-live="polite">
-      <span class="dot"></span><span id="pill-text">未接続</span>
+    <h1 class="title"><span id="title-text">撮影</span></h1>
+    <button id="pill" class="pill pill-idle" type="button" aria-live="polite" aria-label="送信状態を確認">
+      <span id="pill-ico" class="pill-ico" aria-hidden="true"></span><span id="pill-text">未接続</span>
     </button>
-    <button id="btn-help" class="icon-btn" type="button" aria-label="仕組み">?</button>
+    <button id="btn-help" class="icon-btn" type="button" aria-label="アプリの仕組みを表示">?</button>
   </header>
 
   <main id="main">
-    <section id="view-capture" class="view" data-title="撮影"></section>
-    <section id="view-list" class="view" data-title="一覧" hidden></section>
-    <section id="view-status" class="view" data-title="送信状況" hidden></section>
-    <section id="view-how" class="view" data-title="仕組み" hidden></section>
+    <section id="view-capture" class="view" data-title="撮影" aria-label="撮影"></section>
+    <section id="view-list" class="view" data-title="一覧" aria-label="写真の一覧" hidden></section>
+    <section id="view-status" class="view" data-title="送信状況" aria-label="送信状況" hidden></section>
+    <section id="view-how" class="view" data-title="仕組み" aria-label="アプリの仕組み" hidden></section>
   </main>
 
-  <nav id="tabbar">
-    <button class="tab active" data-tab="capture" type="button">
+  <nav id="tabbar" aria-label="メインナビゲーション">
+    <button class="tab active" data-tab="capture" type="button" aria-current="page">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>
       <span>撮影</span>
     </button>
@@ -45,57 +45,69 @@
     <button class="tab" data-tab="status" type="button">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5"/><path d="M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
       <span>送信状況</span>
-      <i id="tab-badge" class="badge" hidden></i>
+      <i id="tab-badge" class="badge" aria-label="未送信の枚数" hidden></i>
     </button>
   </nav>
 </div>
 
 <!-- ラベル付け画面 -->
-<div id="labeler" class="overlay" hidden>
+<div id="labeler" class="overlay" role="dialog" aria-modal="true" aria-labelledby="lb-title" hidden>
   <div class="lb-top">
-    <button id="lb-back" class="btn-text" type="button">‹ 戻る</button>
+    <button id="lb-back" class="btn-text" type="button" aria-label="撮影画面へ戻る">‹ 戻る</button>
     <div class="lb-title" id="lb-title">ラベル付け</div>
     <button id="lb-save-top" class="btn-text strong" type="button">保存</button>
   </div>
   <div class="lb-stage" id="lb-stage">
-    <canvas id="lb-canvas"></canvas>
-    <div id="lb-busy" class="lb-busy" hidden><span class="spinner"></span><span id="lb-busy-text">枠を探しています…</span></div>
-    <div class="lb-tools">
-      <button id="lb-fit" class="tool" type="button" aria-label="全体表示">全体</button>
+    <canvas id="lb-canvas" role="img" aria-label="PTPシートの枠編集キャンバス"></canvas>
+    <div id="lb-busy" class="lb-busy" role="status" aria-live="polite" hidden><span class="spinner" aria-hidden="true"></span><span id="lb-busy-text">枠を探しています…</span></div>
+    <div class="lb-tools" role="toolbar" aria-label="表示と枠の操作">
+      <button id="lb-undo" class="tool" type="button" aria-label="直前の操作を取り消す" disabled>↶ 戻す</button>
+      <button id="lb-fit" class="tool" type="button" aria-label="写真を全体表示に戻す">全体</button>
       <button id="lb-zoomin" class="tool" type="button" aria-label="拡大">＋</button>
       <button id="lb-zoomout" class="tool" type="button" aria-label="縮小">－</button>
-      <button id="lb-draw" class="tool" type="button" aria-pressed="false">枠を描く</button>
+      <button id="lb-draw" class="tool" type="button" aria-pressed="false" aria-label="新しい枠を描くモード">枠を描く</button>
     </div>
   </div>
+  <div class="lb-strip" id="lb-strip" role="list" aria-label="検出した枠の一覧"></div>
   <div class="lb-panel" id="lb-panel"></div>
   <div class="lb-foot">
-    <label class="check"><input type="checkbox" id="lb-privacy"><span>患者情報・個人名が写っていない</span></label>
+    <label class="check" for="lb-privacy"><input type="checkbox" id="lb-privacy"><span>患者情報・個人名が写っていない</span></label>
     <button id="lb-save" class="btn primary" type="button">保存して次へ</button>
   </div>
 </div>
 
 <!-- 薬剤名の検索シート -->
-<div id="sheet" class="overlay sheet" hidden>
+<div id="sheet" class="overlay sheet" role="dialog" aria-modal="true" aria-label="薬剤名の検索" hidden>
   <div class="sheet-card">
+    <div class="sheet-handle" aria-hidden="true"></div>
     <div class="sheet-head">
-      <input id="sheet-q" type="search" inputmode="search" enterkeyhint="search" placeholder="薬剤名を検索（かな・カナ・半角全角どれでも）" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <div class="search-wrap">
+        <svg class="search-ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2"/></svg>
+        <input id="sheet-q" type="search" inputmode="search" enterkeyhint="search" aria-label="薬剤名を検索" placeholder="薬剤名を検索（かな・カナ・半角全角）" autocomplete="off" autocapitalize="off" spellcheck="false">
+        <button id="sheet-clear" class="search-clear" type="button" aria-label="検索文字を消す" hidden>✕</button>
+      </div>
       <button id="sheet-close" class="btn-text" type="button">閉じる</button>
+    </div>
+    <div id="sheet-tabs" class="sheet-tabs" role="group" aria-label="候補の絞り込み">
+      <button type="button" class="chip-btn on" data-sfilter="all" aria-pressed="true">すべて (600)</button>
+      <button type="button" class="chip-btn" data-sfilter="eval41" aria-pressed="false">★ 評価の41薬剤のみ</button>
     </div>
     <div id="sheet-list" class="sheet-list"></div>
   </div>
 </div>
 
 <!-- 研究者用の隠しメニュー（画面上部のタイトルを約1秒長押しで開く） -->
-<div id="admin" class="overlay sheet" hidden>
+<div id="admin" class="overlay sheet" role="dialog" aria-modal="true" aria-labelledby="admin-title" hidden>
   <div class="sheet-card">
-    <div class="sheet-head"><b style="flex:1;font-size:17px">研究者用メニュー</b><button id="admin-close" class="btn-text" type="button">閉じる</button></div>
+    <div class="sheet-handle" aria-hidden="true"></div>
+    <div class="sheet-head"><b id="admin-title" style="flex:1;font-size:18px">研究者用メニュー</b><button id="admin-close" class="btn-text" type="button">閉じる</button></div>
     <div id="admin-body" class="sheet-list"></div>
   </div>
 </div>
 
 <!-- 確認ダイアログ・トースト -->
 <div id="dialog" class="overlay dialog" hidden>
-  <div class="dialog-card" role="dialog" aria-modal="true">
+  <div class="dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="dialog-msg">
     <div id="dialog-msg" class="dialog-msg"></div>
     <div class="dialog-btns">
       <button id="dialog-cancel" class="btn" type="button">やめる</button>
@@ -103,8 +115,8 @@
     </div>
   </div>
 </div>
-<div id="toast" class="toast" hidden></div>
-<div id="busy" class="overlay busy" hidden><div class="busy-card"><span class="spinner"></span><span id="busy-text">保存中…</span></div></div>
+<div id="toast" class="toast" role="status" aria-live="polite" aria-atomic="true" hidden></div>
+<div id="busy" class="overlay busy" role="status" aria-live="polite" hidden><div class="busy-card"><span class="spinner" aria-hidden="true"></span><span id="busy-text">保存中…</span></div></div>
 
 <input id="file-camera" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
 <input id="file-library" class="vh" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true">

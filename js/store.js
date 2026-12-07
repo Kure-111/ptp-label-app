@@ -14,7 +14,7 @@
     learnedMethod: null,     // auto のとき、この GAS では A が必要と分かった場合に 'A'
     learnedFor: '',          // learnedMethod を学んだ GAS URL
     bOkFor: '',              // 直接 PUT が一度でも通った GAS URL（通信断を CORS と取り違えないため）
-    deviceId: '', activeSession: null, recent: [], lastForm: 'フル', lastSide: '表'
+    deviceId: '', activeSession: null, recent: [], lastForm: 'フル', lastSide: '表', lastLabels: []
   };
   var cache = null;
   function load() {
@@ -33,11 +33,11 @@
   }
   var settings = {
     get: function () { return cache || load(); },
-    set: function (patch) {
+    set: function (patch, opts) {
       var s = settings.get();
       Object.assign(s, patch);
       persist();
-      PTP.emit('settings', s);
+      if (!(opts && opts.silent)) PTP.emit('settings', s);
       return s;
     },
     configured: function () {
@@ -111,8 +111,13 @@
         return Promise.all([tx('photos', 'readonly', function (s) { return s.getAll(); }),
                             tx('sessions', 'readonly', function (s) { return s.getAll(); })]);
       }).then(function (r) {
-        r[0].forEach(function (p) { photos.set(p.photoId, p); });
-        r[1].forEach(function (s) { sessions.set(s.key, s); });
+        // 旧い用途名（評価用）で端末内に残っているデータは、複数評価 として扱う（GAS も読み替えるが、送る前にそろえる）
+        r[0].forEach(function (p) {
+          p.purpose = U.normPurpose(p.purpose);
+          (p.crops || []).forEach(function (c) { c.file = U.normCropFile(c.file); });
+          photos.set(p.photoId, p);
+        });
+        r[1].forEach(function (s) { s.purpose = U.normPurpose(s.purpose); sessions.set(s.key, s); });
         ready = true;
       });
     },
@@ -141,6 +146,9 @@
     getBlob: function (photoId) {
       return tx('blobs', 'readonly', function (s) { return s.get(photoId); }).then(function (r) { return r ? r.blob : null; });
     },
+    hasBlob: function (photoId) {
+      return tx('blobs', 'readonly', function (s) { return s.getKey ? s.getKey(photoId) : s.get(photoId); }).then(function (r) { return r !== undefined; });
+    },
     deleteBlob: function (photoId) {
       return tx('blobs', 'readwrite', function (s) { return s.delete(photoId); });
     },
@@ -153,11 +161,23 @@
     putCrop: function (key, blob) {
       return tx('crops', 'readwrite', function (s) { return s.put({ key: key, blob: blob }); });
     },
+    putCrops: function (entries) {
+      if (!entries || !entries.length) return Promise.resolve();
+      return tx('crops', 'readwrite', function (s) {
+        for (var i = 0; i < entries.length; i++) s.put({ key: entries[i].key, blob: entries[i].blob });
+      });
+    },
     getCrop: function (key) {
       return tx('crops', 'readonly', function (s) { return s.get(key); }).then(function (r) { return r ? r.blob : null; });
     },
     deleteCrop: function (key) {
       return tx('crops', 'readwrite', function (s) { return s.delete(key); });
+    },
+    deleteCrops: function (keys) {
+      if (!keys || !keys.length) return Promise.resolve();
+      return tx('crops', 'readwrite', function (s) {
+        for (var i = 0; i < keys.length; i++) s.delete(keys[i]);
+      });
     }
   };
 

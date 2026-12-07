@@ -7,21 +7,29 @@
 
   function $(id) { return document.getElementById(id); }
   var PURPOSES = [
-    { k: '評価用', d: '精度を測る' },
+    { k: '複数評価', d: '複数薬剤の精度を測る' },
+    { k: '単剤評価', d: '1薬剤ずつ精度を測る' },
     { k: '学習用', d: 'AIに覚えさせる' },
     { k: '未定', d: 'あとで決める' }
   ];
 
-  var DRUGS = [];            // {priority,label,cohort,n}
+  var DRUGS = [];            // {priority,label,cohort,n,is41,rowHtml}
   var DRUG_BY_P = {};
+  var DRUG_41_HTML = '';
   var currentTab = 'capture';
   var prevTab = 'capture';
-  var startForm = { purpose: null };
+  var startForm = { purpose: null, drug: null };   // drug: 単剤評価で撮影前に選ぶ薬剤 {name, source, priority}
   var listFilter = 'active';  // 'active' | 'all' | sessionKey
+  var listStateFilter = 'all'; // 'all' | 'unsent' | 'unlabeled' | 'failed'
   var thumbUrls = new Map();
 
   // ------------------------------------------------------------ 小さな部品
   var toastTimer = null;
+  function hideToast() {
+    clearTimeout(toastTimer);
+    toastTimer = null;
+    $('toast').hidden = true;
+  }
   function toast(msg, ms) {
     var t = $('toast');
     t.textContent = msg; t.hidden = false;
@@ -68,33 +76,66 @@
   }
   function photosOf(key) { return store.photos().filter(function (p) { return p.sessionKey === key; }); }
 
-  // ------------------------------------------------------------ 薬剤名一覧
+  // ------------------------------------------------------------ 薬剤名一覧・アイコン
+  var ICO = {
+    ok: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.2 12.4l2.5 2.5 5.3-5.6"/></svg>',
+    busy: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5"/><path d="M5 16v2a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-2"/></svg>',
+    warn: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4L3 19h18L12 4z"/><path d="M12 10v4"/><circle cx="12" cy="16.8" r="0.8" fill="currentColor"/></svg>',
+    err: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9l-6 6M9 9l6 6"/></svg>',
+    offline: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M8.5 16.5a5 5 0 0 1 7 0"/><path d="M5 12.5a10 10 0 0 1 5.2-2.4M15.8 10.6A10 10 0 0 1 19 12.5"/><circle cx="12" cy="19.2" r="1" fill="currentColor"/></svg>',
+    info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v5"/><circle cx="12" cy="8" r="0.8" fill="currentColor"/></svg>',
+    cam: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>'
+  };
+  function bannerHtml(cls, body, styleAttr) {
+    var ico = cls === 'err' ? ICO.err : cls === 'ok' ? ICO.ok : cls === 'info' ? ICO.info : ICO.warn;
+    return '<div class="banner ' + cls + '"' + (styleAttr ? ' style="' + styleAttr + '"' : '') + '><span class="b-ico" aria-hidden="true">' + ico + '</span><div class="grow">' + body + '</div></div>';
+  }
+  function buildDrugRowHtml(label, tag, attrs, cls) {
+    return '<button type="button" class="drug' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' +
+      (tag ? '<span class="tag">' + tag + '</span>' : '') + '<span>' + esc(label) + '</span></button>';
+  }
   function loadDrugs() {
     return fetch('drug_list.json', { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error('drug_list.json ' + r.status);
       return r.json();
     }).then(function (list) {
-      DRUGS = list.map(function (d) { return { priority: d.priority, label: d.label, cohort: d.cohort, n: U.normalizeQuery(d.label) }; });
+      DRUGS = list.map(function (d) {
+        var is41 = d.cohort === 'existing_41';
+        return {
+          priority: d.priority, label: d.label, cohort: d.cohort, is41: is41,
+          n: U.normalizeQuery(d.label),
+          rowHtml: buildDrugRowHtml(d.label, is41 ? '★ 評価' : '', 'data-kind="catalog" data-p="' + d.priority + '"')
+        };
+      });
       DRUGS.sort(function (a, b) { return a.priority - b.priority; });
       DRUG_BY_P = {};
-      DRUGS.forEach(function (d) { DRUG_BY_P[d.priority] = d; });
+      var eval41 = [];
+      for (var i = 0; i < DRUGS.length; i++) {
+        var d = DRUGS[i];
+        DRUG_BY_P[d.priority] = d;
+        if (d.is41) eval41.push(d.rowHtml);
+      }
+      DRUG_41_HTML = eval41.join('');
     });
   }
 
   // ------------------------------------------------------------ 状態ピルとバッジ
+  var lastPillIco = '';
   function updatePill() {
     var s = sync.summary();
-    var el = $('pill'), tx = $('pill-text');
-    var cls = 'pill pill-idle', text;
-    if (s.blocked && s.blocked.kind === 'auth') { cls = 'pill pill-err'; text = '合言葉が違います。研究者にリンクをもらい直してください'; }
-    else if (!s.configured) { cls = 'pill pill-warn'; text = s.unsent ? '合言葉リンクから開いてください・未送信 ' + s.unsent + ' 枚' : '合言葉リンクから開いてください'; }
-    else if (!s.online) { cls = 'pill pill-warn'; text = s.unsent ? 'オフライン・未送信 ' + s.unsent + ' 枚' : 'オフライン'; }
-    else if (s.current) { cls = 'pill pill-busy'; text = '送信中 ' + Math.round(s.current.ratio * 100) + '%・未送信 ' + s.unsent + ' 枚'; }
-    else if (s.unsent) { cls = s.failed ? 'pill pill-warn' : 'pill pill-busy'; text = s.failed ? '未送信 ' + s.unsent + ' 枚（再試行待ち）' : '未送信 ' + s.unsent + ' 枚'; }
-    else if (s.photos) { cls = 'pill pill-ok'; text = 'すべて送信済み ✓'; }
-    else { cls = 'pill pill-ok'; text = '準備OK'; }
+    var el = $('pill'), tx = $('pill-text'), ic = $('pill-ico');
+    var cls = 'pill pill-idle', text, icoKey = 'info';
+    if (s.blocked && s.blocked.kind === 'auth') { cls = 'pill pill-err'; icoKey = 'err'; text = '合言葉が違います。研究者にリンクをもらい直してください'; }
+    else if (!s.configured) { cls = 'pill pill-warn'; icoKey = 'warn'; text = s.unsent ? '合言葉リンクから開いてください・未送信 ' + s.unsent + ' 枚' : '合言葉リンクから開いてください'; }
+    else if (!s.online) { cls = 'pill pill-warn'; icoKey = 'offline'; text = s.unsent ? 'オフライン・未送信 ' + s.unsent + ' 枚' : 'オフライン'; }
+    else if (s.current) { cls = 'pill pill-busy'; icoKey = 'busy'; text = '送信中 ' + Math.round(s.current.ratio * 100) + '%・未送信 ' + s.unsent + ' 枚'; }
+    else if (s.unsent) { cls = s.failed ? 'pill pill-warn' : 'pill pill-busy'; icoKey = s.failed ? 'warn' : 'busy'; text = s.failed ? '未送信 ' + s.unsent + ' 枚（再試行待ち）' : '未送信 ' + s.unsent + ' 枚'; }
+    else if (s.photos) { cls = 'pill pill-ok'; icoKey = 'ok'; text = 'すべて送信済み ✓'; }
+    else { cls = 'pill pill-ok'; icoKey = 'ok'; text = '準備OK'; }
     el.className = cls;
+    if (ic && lastPillIco !== icoKey) { ic.innerHTML = ICO[icoKey]; lastPillIco = icoKey; }
     tx.textContent = text;
+    el.setAttribute('aria-label', '送信状態: ' + text);
     var b = $('tab-badge');
     b.hidden = !s.unsent;
     b.textContent = s.unsent > 99 ? '99+' : String(s.unsent);
@@ -109,7 +150,10 @@
       $('view-' + n).hidden = (n !== name);
     });
     document.querySelectorAll('#tabbar .tab').forEach(function (b) {
-      b.classList.toggle('active', b.dataset.tab === name);
+      var on = b.dataset.tab === name;
+      b.classList.toggle('active', on);
+      if (on) b.setAttribute('aria-current', 'page');
+      else b.removeAttribute('aria-current');
     });
     $('title-text').textContent = $('view-' + name).dataset.title;
     renderCurrent(true);
@@ -153,7 +197,10 @@
     if (p.cropErr) return { t: t + ' 失敗・再試行待ち', c: 'err' };
     return { t: t, c: 'busy' };
   }
-  function chip(st) { return '<span class="chip ' + st.c + '">' + esc(st.t) + '</span>'; }
+  function chip(st) {
+    var ico = st.c === 'ok' ? '' : st.c === 'busy' ? '↑' : st.c === 'err' ? '!' : st.c === 'warn' ? '!' : '◷';
+    return '<span class="chip ' + st.c + '">' + (ico ? '<span class="chip-ico" aria-hidden="true">' + ico + '</span>' : '') + esc(st.t) + '</span>';
+  }
   function shortId(id) { var m = /^(\d{8})_(\d{2})(\d{2})(\d{2})_([0-9a-z]{4})_(\d+)$/.exec(id); return m ? m[2] + ':' + m[3] + ' #' + m[6] : id; }
 
   // ------------------------------------------------------------ 撮影画面
@@ -163,33 +210,43 @@
     var sess = activeSession();
     var html = '';
     if (!settings.configured()) {
-      html += '<div class="banner warn"><b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。<br>撮影とラベル付けはこの端末に貯まり、リンクを開くと自動で送ります。</div>';
+      html += bannerHtml('warn', '<b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。<br>撮影とラベル付けはこの端末に貯まり、リンクを開くと自動で送ります。');
     }
     if (!sess) {
       html += '<div class="card"><h2>撮影を始める</h2><p class="sub">写真の用途を決めてから撮影します（あとから変えられません）。</p>';
-      html += '<label class="field">撮影者の略称</label><input type="text" id="in-photographer" maxlength="8" placeholder="例: M" value="' + esc(s.photographer || '') + '" autocomplete="off">';
-      html += '<label class="field">用途（必ず選ぶ）</label><div class="purposes">';
+      html += '<label class="field" for="in-photographer">撮影者の略称</label><input type="text" id="in-photographer" maxlength="8" placeholder="例: M" value="' + esc(s.photographer || '') + '" autocomplete="off">';
+      html += '<label class="field" id="purpose-lbl">用途（必ず選ぶ）</label><div class="purposes" role="group" aria-labelledby="purpose-lbl">';
       PURPOSES.forEach(function (p) {
-        html += '<button type="button" class="purpose' + (startForm.purpose === p.k ? ' on' : '') + '" data-purpose="' + p.k + '">' + p.k + '<small>' + p.d + '</small></button>';
+        var on = startForm.purpose === p.k;
+        html += '<button type="button" class="purpose' + (on ? ' on' : '') + '" data-purpose="' + p.k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + p.k + '<small>' + p.d + '</small></button>';
       });
-      html += '</div><div style="height:14px"></div><button id="btn-start" class="btn primary block big" type="button">撮影を始める</button></div>';
-      html += '<div class="sub" style="text-align:center">未送信の写真は、次に開いたとき自動で続きから送ります。<br><a class="link" data-go="how">仕組みを見る ›</a></div>';
+      html += '</div>';
+      html += '<div id="single-pick"' + (startForm.purpose === '単剤評価' ? '' : ' hidden') + '><label class="field">撮る薬剤（撮影前に1つ選びます）</label>' + pickDrugBtnHtml(startForm.drug) + '</div>';
+      html += '<div style="height:14px"></div><button id="btn-start" class="btn primary block big" type="button">撮影を始める</button></div>';
+      html += '<div class="sub" style="text-align:center">未送信の写真は、次に開いたとき自動で続きから送ります。<br><a class="link" data-go="how" role="button" tabindex="0">仕組みを見る ›</a></div>';
     } else {
       var list = photosOf(sess.key);
       var labeled = list.filter(function (p) { return p.label; }).length;
-      html += '<div class="card"><div class="row between"><div><div class="sub">いまの撮影</div><div style="font-size:20px;font-weight:800">' + esc(sess.purpose) + '</div></div>';
+      var isSingle = sess.purpose === '単剤評価';
+      if (isSingle) {
+        var dcount = singleCount(sess, list);
+        html += '<div class="card single-card"><div class="sub">いまの撮影</div><div class="single-name">単剤評価：' + esc(sess.drug ? sess.drug.name : '（薬剤が未設定）') + '</div>';
+        html += '<div class="row between" style="margin-top:8px"><div><b style="font-size:25px">' + dcount + '</b> <span class="sub">枚（この薬剤）</span></div><button id="btn-change-drug" class="btn small" type="button">薬剤を変える</button></div></div>';
+      }
+      html += '<div class="card"><div class="row between"><div><div class="sub">いまの撮影</div><div style="font-size:21px;font-weight:800">' + esc(sess.purpose) + '</div></div>';
       html += '<div style="text-align:right"><div class="sub">撮影者 ' + esc(sess.photographer) + '</div><div class="sub mono">' + (sess.remoteId ? esc(sess.remoteId) : '番号は送信時に付きます') + '</div></div></div>';
-      html += '<div class="row" style="margin-top:10px;gap:14px"><div><b style="font-size:24px">' + list.length + '</b> <span class="sub">枚撮影</span></div><div><b style="font-size:24px">' + labeled + '</b> <span class="sub">枚ラベル済み</span></div></div></div>';
-      html += '<button id="btn-camera" class="btn primary block big cam-btn" type="button">📷 撮影する</button>';
+      html += '<div class="row" style="margin-top:10px;gap:18px"><div><b style="font-size:25px">' + list.length + '</b> <span class="sub">枚撮影</span></div><div><b style="font-size:25px">' + labeled + '</b> <span class="sub">枚ラベル済み</span></div></div></div>';
+      html += '<button id="btn-camera" class="btn primary block big cam-btn" type="button">' + ICO.cam + '<span>撮影する</span></button>';
       html += '<div style="height:10px"></div><button id="btn-library" class="btn block" type="button">ライブラリから選ぶ</button>';
       var unl = list.filter(function (p) { return !p.label; });
       if (unl.length) {
-        html += '<div class="banner info" style="margin-top:14px">ラベル未入力の写真が <b>' + unl.length + '</b> 枚あります。<br><a data-open="' + unl[0].photoId + '">最初の1枚を開く ›</a></div>';
+        html += bannerHtml('info', 'ラベル未入力の写真が <b>' + unl.length + '</b> 枚あります。<br><a data-open="' + unl[0].photoId + '" role="button" tabindex="0">最初の1枚を開く ›</a>', 'margin-top:14px');
       }
       if (list.length) {
-        html += '<h3>最近の写真</h3><div class="thumbs">';
+        html += '<h3>最近の写真</h3><div class="thumbs" role="list">';
         list.slice(0, 10).forEach(function (p) {
-          html += '<div class="t" data-open="' + p.photoId + '"' + bgStyle(p) + '><span class="mini">' + (p.label ? p.label.objects.length + '枠' : '未') + '</span></div>';
+          var lbl = shortId(p.photoId) + '、' + (p.label ? p.label.objects.length + '枠' : 'ラベル未入力');
+          html += '<button type="button" class="t" data-open="' + p.photoId + '"' + bgStyle(p) + ' aria-label="' + esc(lbl) + '"><span class="mini" aria-hidden="true">' + (p.label ? p.label.objects.length + '枠' : '未') + '</span></button>';
         });
         html += '</div>';
       }
@@ -198,14 +255,25 @@
     v.innerHTML = html;
   }
 
+  function pickDrugBtnHtml(drug) {
+    return '<button id="btn-pick-drug" class="name-btn' + (drug ? '' : ' empty') + '" type="button"><span class="nm">' + (drug ? esc(drug.name) : '薬剤名を選ぶ') + '</span><span aria-hidden="true">›</span></button>';
+  }
+  /** いまの薬剤で撮った枚数 */
+  function singleCount(sess, list) {
+    if (!sess.drug) return 0;
+    return list.filter(function (p) { return p.single && p.single.name === sess.drug.name && p.single.source === sess.drug.source; }).length;
+  }
+
   function startSession() {
     var name = ($('in-photographer').value || '').trim();
     if (!name) { toast('撮影者の略称を入れてください'); $('in-photographer').focus(); return; }
     if (!startForm.purpose) { toast('用途を選んでください'); return; }
+    if (startForm.purpose === '単剤評価' && !startForm.drug) { toast('撮る薬剤を選んでください'); return; }
     var now = new Date();
     var sess = {
       key: 'c' + U.randHex(14), purpose: startForm.purpose, photographer: name,
-      startedAt: U.isoLocal(now), startedMs: now.getTime(), remoteId: null, endedAt: null, endSent: false, err: null
+      startedAt: U.isoLocal(now), startedMs: now.getTime(), remoteId: null, endedAt: null, endSent: false, err: null,
+      drug: startForm.purpose === '単剤評価' ? Object.assign({}, startForm.drug) : null
     };
     settings.set({ photographer: name, activeSession: sess.key });
     store.saveSession(sess).then(function () {
@@ -228,7 +296,7 @@
       sess.endedAt = U.isoLocal(new Date());
       if (!photosOf(sess.key).length && !sess.remoteId) sess.endSent = true;
       settings.set({ activeSession: null });
-      startForm.purpose = null;
+      startForm.purpose = null; startForm.drug = null;
       store.saveSession(sess).then(function () { renderCapture(); sync.kick(true); });
     });
   }
@@ -260,29 +328,109 @@
     return canvasToBlob(cv, 0.95);
   }
 
-  /** 縮小画像・サムネイル・向きの照合・自動枠を作る。原本は触らない */
-  async function prepare(p, blob) {
-    var ld = await loadImage(blob);
+  var hotView = null;          // {photoId, bmp} 直前に縮小した ImageBitmap を使い回す（二重デコード回避）
+  var pendingViews = new Map();// photoId -> Promise（裏で進めている view/thumb の IDB 保存）
+
+  function clearHotView() {
+    if (hotView && hotView.bmp && typeof hotView.bmp.close === 'function') {
+      try { hotView.bmp.close(); } catch (e) { /* 無視 */ }
+    }
+    hotView = null;
+  }
+
+  /** 2048px キャンバスから縮小JPEG・サムネイルを作って IndexedDB へ保存し、キャンバスを解放する */
+  function persistViewFromCanvas(p, cv) {
+    var pr = (async function () {
+      try {
+        var vw = cv.width, vh = cv.height;
+        var ts = Math.min(1, 320 / Math.max(vw, vh));
+        var tc = document.createElement('canvas');
+        tc.width = Math.max(1, Math.round(vw * ts));
+        tc.height = Math.max(1, Math.round(vh * ts));
+        tc.getContext('2d').drawImage(cv, 0, 0, tc.width, tc.height);
+        var blobs = await Promise.all([canvasToBlob(cv, 0.88), canvasToBlob(tc, 0.72)]);
+        tc.width = 1; tc.height = 1;
+        cv.width = 1; cv.height = 1;
+        p.thumb = blobs[1];
+        await store.putView(p.photoId, blobs[0]);
+        await store.savePhoto(p);
+      } catch (e) {
+        cv.width = 1; cv.height = 1;
+        p.prepError = String(e && e.message || e);
+      } finally {
+        pendingViews.delete(p.photoId);
+      }
+    })();
+    pendingViews.set(p.photoId, pr);
+    return pr;
+  }
+
+  /** 縮小画像・サムネイル・向きの照合・自動枠を作る。原本は触らない。deferPersist=true なら JPEG保存を裏へ回して即表示する */
+  async function prepare(p, blob, deferPersist) {
     var W = p.width, H = p.height;
-    p.sizeCheck = (ld.im.naturalWidth === W && ld.im.naturalHeight === H) ? 'ok' : 'mismatch';
-    p.naturalSize = [ld.im.naturalWidth, ld.im.naturalHeight];
     var sc = Math.min(1, 2048 / Math.max(W, H));
     var vw = Math.max(1, Math.round(W * sc)), vh = Math.max(1, Math.round(H * sc));
+    var src = null, srcUrl = null, srcBmp = null;
+
+    // 向き 1 は createImageBitmap の resize 機能で 24MP フルデコードを回避（省メモリ・高速）。非対応/失敗時は <img> にフォールバック
+    if ((p.orientation || 1) === 1 && typeof createImageBitmap === 'function') {
+      try {
+        var b0 = await createImageBitmap(blob, { resizeWidth: vw, resizeHeight: vh, resizeQuality: 'medium' });
+        if ((b0.width === vw && b0.height === vh) || (b0.width === W && b0.height === H)) {
+          srcBmp = b0;
+          p.sizeCheck = 'ok';
+          p.naturalSize = [W, H];
+        } else {
+          if (b0.close) b0.close();
+        }
+      } catch (e) { /* <img> 経路へフォールバック */ }
+    }
+
     var cv = document.createElement('canvas'); cv.width = vw; cv.height = vh;
     var ctx = cv.getContext('2d');
+    if (srcBmp) {
+      ctx.imageSmoothingQuality = 'medium';
+      ctx.drawImage(srcBmp, 0, 0, vw, vh);
+      p.view = { w: vw, h: vh };
+      var det1 = await runDetect(srcBmp, W, H);
+      p.autoBoxes = det1.boxes; p.detect = det1.info;
+      if (deferPersist && srcBmp.width === vw && srcBmp.height === vh) {
+        clearHotView();
+        hotView = { photoId: p.photoId, bmp: srcBmp };
+        var pr1 = new Promise(function (resolve) {
+          setTimeout(function () { persistViewFromCanvas(p, cv).then(resolve, resolve); }, 30);
+        });
+        pendingViews.set(p.photoId, pr1);
+        return;
+      }
+      if (srcBmp.close) srcBmp.close();
+      await persistViewFromCanvas(p, cv);
+      return;
+    }
+
+    var ld = await loadImage(blob);
+    src = ld.im; srcUrl = ld.url;
+    p.sizeCheck = (src.naturalWidth === W && src.naturalHeight === H) ? 'ok' : 'mismatch';
+    p.naturalSize = [src.naturalWidth, src.naturalHeight];
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(ld.im, 0, 0, vw, vh);       // <img> は EXIF の向きを適用して描く
-    ld.im.src = ''; URL.revokeObjectURL(ld.url);
-    var viewBlob = await canvasToBlob(cv, 0.88);
-    var ts = Math.min(1, 320 / Math.max(vw, vh));
-    var tc = document.createElement('canvas'); tc.width = Math.max(1, Math.round(vw * ts)); tc.height = Math.max(1, Math.round(vh * ts));
-    tc.getContext('2d').drawImage(cv, 0, 0, tc.width, tc.height);
-    p.thumb = await canvasToBlob(tc, 0.72);
+    ctx.drawImage(src, 0, 0, vw, vh);       // <img> は EXIF の向きを適用して描く
+    src.src = ''; URL.revokeObjectURL(srcUrl);
     p.view = { w: vw, h: vh };
-    await store.putView(p.photoId, viewBlob);
     var det = await runDetect(cv, W, H);
     p.autoBoxes = det.boxes; p.detect = det.info;
-    cv.width = 1; cv.height = 1;
+    if (deferPersist && typeof createImageBitmap === 'function') {
+      try {
+        var bmp = await createImageBitmap(cv);
+        clearHotView();
+        hotView = { photoId: p.photoId, bmp: bmp };
+        var pr = new Promise(function (resolve) {
+          setTimeout(function () { persistViewFromCanvas(p, cv).then(resolve, resolve); }, 30);
+        });
+        pendingViews.set(p.photoId, pr);
+        return;
+      } catch (e) { /* 下の同期保存へフォールバック */ }
+    }
+    await persistViewFromCanvas(p, cv);
   }
 
   async function runDetect(cv, W, H) {
@@ -295,6 +443,7 @@
       var c2 = document.createElement('canvas'); c2.width = w; c2.height = h;
       var x2 = c2.getContext('2d'); x2.drawImage(cv, 0, 0, w, h);
       var id = x2.getImageData(0, 0, w, h);
+      c2.width = 1; c2.height = 1;
       var res = await Promise.resolve(D.detectBoxes({ width: w, height: h, data: id.data }));
       var fx = W / w, fy = H / h;
       var boxes = (res || []).map(function (b) {
@@ -306,14 +455,14 @@
     }
   }
 
-  async function ingest(file) {
+  async function ingest(file, deferPersist) {
     var buf = await file.arrayBuffer();
-    var info = PTP.exif.parse(buf.slice(0, 1 << 20));
+    var info = PTP.exif.parse(buf, 1 << 20);
     var blob = file;
     if (!info.ok) {
       blob = await toJpeg(file);
       buf = await blob.arrayBuffer();
-      info = PTP.exif.parse(buf.slice(0, 1 << 20));
+      info = PTP.exif.parse(buf, 1 << 20);
       if (!info.ok) throw new Error('JPEG として読めません');
     }
     var sha = await U.sha256Hex(buf);
@@ -322,11 +471,13 @@
       if (dup) { toast('同じ写真は保存済みです'); return dup; }
     }
     var sess = activeSession();
+    if (sess.purpose === '単剤評価' && !sess.drug) throw new Error('先に撮る薬剤を選んでください');
     var d = PTP.exif.toDate(info.dateTime) || (file.lastModified ? new Date(file.lastModified) : new Date());
     var seq = settings.nextSeq(U.ymd(d));
     var photoId = U.ymd(d) + '_' + U.hms(d) + '_' + settings.get().deviceId + '_' + U.pad(seq, 3);
     var p = {
       photoId: photoId, sessionKey: sess.key, purpose: sess.purpose, createdAt: Date.now(),
+      single: sess.purpose === '単剤評価' ? Object.assign({}, sess.drug) : null,
       capturedAt: U.isoLocal(d), size: blob.size, mime: 'image/jpeg', sha256: sha,
       rawWidth: info.rawWidth, rawHeight: info.rawHeight, orientation: info.orientation, width: info.width, height: info.height,
       sizeCheck: 'unchecked', thumb: null, view: null, autoBoxes: null, detect: null, draft: null,
@@ -335,9 +486,9 @@
     };
     await store.putBlob(photoId, blob);            // まず原本を守る
     await store.savePhoto(p);
-    sync.kick(false);                               // 送信はここから始まる（ラベル付けを待たない）
-    try { await prepare(p, blob); } catch (e) { p.prepError = String(e && e.message || e); }
+    try { await prepare(p, blob, deferPersist); } catch (e) { p.prepError = String(e && e.message || e); }
     await store.savePhoto(p);
+    sync.kick(false);                               // 送信はここから始まる（ラベル付けを待たない）
     return p;
   }
 
@@ -348,9 +499,10 @@
     if (!files.length) return;
     busy(true, files.length > 1 ? '保存中… (0/' + files.length + ')' : '保存中…');
     var made = [];
+    var deferPersist = files.length === 1;
     for (var i = 0; i < files.length; i++) {
       try {
-        var p = await ingest(files[i]);
+        var p = await ingest(files[i], deferPersist);
         if (p) made.push(p);
       } catch (e) {
         toast('取り込めませんでした: ' + (e && e.message ? e.message : e), 4000);
@@ -359,14 +511,14 @@
     }
     busy(false);
     checkStorage();
-    renderCurrent(true);
-    updatePill();
     if (made.length) {
       var first = made[0];
       if (made.length > 1) toast(made.length + ' 枚を保存しました');
       if (first.sizeCheck === 'mismatch') toast('注意: ブラウザが読んだ画像の大きさがEXIFの向きと合いません', 4500);
       openLabeler(first.photoId);
     }
+    renderCurrent(true);
+    updatePill();
   }
 
   function checkStorage() {
@@ -386,26 +538,55 @@
     var active = activeSession();
     var filter = listFilter;
     if (filter === 'active' && !active) filter = 'all';
-    var shown = photos.filter(function (p) {
+    var base = photos.filter(function (p) {
       if (filter === 'all') return true;
       if (filter === 'active') return p.sessionKey === active.key;
       return p.sessionKey === filter;
     });
-    var html = '<div class="row" style="margin-bottom:10px"><select id="list-filter" class="grow">';
+    var cntUnsent = 0, cntUnlabeled = 0, cntFailed = 0;
+    base.forEach(function (p) {
+      var st = sync.photoState(p);
+      if (st.unsent) cntUnsent++;
+      if (!p.label) cntUnlabeled++;
+      if (st.failed) cntFailed++;
+    });
+    var shown = base.filter(function (p) {
+      if (listStateFilter === 'all') return true;
+      if (listStateFilter === 'unsent') return sync.photoState(p).unsent;
+      if (listStateFilter === 'unlabeled') return !p.label;
+      if (listStateFilter === 'failed') return sync.photoState(p).failed;
+      return true;
+    });
+    var html = '<div class="row" style="margin-bottom:8px"><select id="list-filter" class="grow" aria-label="表示する撮影セッション">';
     if (active) html += '<option value="active"' + (filter === 'active' ? ' selected' : '') + '>いまの撮影</option>';
     html += '<option value="all"' + (filter === 'all' ? ' selected' : '') + '>すべて（' + photos.length + ' 枚）</option>';
     sessions.forEach(function (s) {
       html += '<option value="' + s.key + '"' + (filter === s.key ? ' selected' : '') + '>' + esc(s.purpose) + ' ' + esc((s.remoteId || s.startedAt.slice(0, 16).replace('T', ' '))) + '</option>';
     });
     html += '</select></div>';
+    if (base.length) {
+      var tabs = [
+        ['all', 'すべて (' + base.length + ')'],
+        ['unsent', '↑ 未送信 (' + cntUnsent + ')'],
+        ['unlabeled', '! 未入力 (' + cntUnlabeled + ')'],
+        ['failed', '! 失敗 (' + cntFailed + ')']
+      ];
+      html += '<div class="filter-row" role="group" aria-label="状態で絞り込み">';
+      tabs.forEach(function (t) {
+        var on = listStateFilter === t[0];
+        html += '<button type="button" class="chip-btn' + (on ? ' on' : '') + '" data-lstate="' + t[0] + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + t[1] + '</button>';
+      });
+      html += '</div>';
+    }
     if (!shown.length) {
-      html += '<div class="empty">まだ写真がありません。<br>「撮影」タブから撮影を始めてください。</div>';
+      html += '<div class="empty">' + (base.length ? '条件に合う写真はありません。' : 'まだ写真がありません。<br>「撮影」タブから撮影を始めてください。') + '</div>';
     } else {
       html += '<div class="grid">';
       shown.slice(0, 120).forEach(function (p) {
         var ls = labelStatus(p), is = imgStatus(p), cs = cropStatus(p);
-        html += '<div class="photo-card" data-open="' + p.photoId + '"><div class="img"' + bgStyle(p) + '></div><div class="meta"><b>' + esc(shortId(p.photoId)) + '</b> ';
-        html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未入力') + '</span><div class="chips">' + chip(is) + chip(ls) + (cs ? chip(cs) : '') + '</div></div></div>';
+        var aria = shortId(p.photoId) + '、' + (p.label ? p.label.objects.length + '物体' : 'ラベル未入力') + '、' + is.t + '、' + ls.t;
+        html += '<button type="button" class="photo-card" data-open="' + p.photoId + '" aria-label="' + esc(aria) + '"><div class="img"' + bgStyle(p) + '></div><div class="meta"><b>' + esc(shortId(p.photoId)) + '</b> ';
+        html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未入力') + '</span><div class="chips">' + chip(is) + chip(ls) + (cs ? chip(cs) : '') + '</div></div></button>';
       });
       html += '</div>';
       if (shown.length > 120) html += '<p class="sub" style="text-align:center">新しい 120 枚を表示しています</p>';
@@ -418,30 +599,31 @@
     var v = $('view-status');
     var s = sync.summary();
     var html = '';
-    if (s.blocked && s.blocked.kind === 'auth') html += '<div class="banner err"><b>合言葉が違います。</b> 研究者にリンクをもらい直してください。新しいリンクを開くと、自動で送信を再開します。</div>';
-    if (!s.configured) html += '<div class="banner warn"><b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。写真は端末に保存されています。</div>';
-    else if (!s.online) html += '<div class="banner warn">オフラインです。つながると自動で続きから送ります。</div>';
+    if (s.blocked && s.blocked.kind === 'auth') html += bannerHtml('err', '<b>合言葉が違います。</b> 研究者にリンクをもらい直してください。新しいリンクを開くと、自動で送信を再開します。');
+    if (!s.configured) html += bannerHtml('warn', '<b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。写真は端末に保存されています。');
+    else if (!s.online) html += bannerHtml('warn', 'オフラインです。つながると自動で続きから送ります。');
     var pct = s.bytesTotal ? Math.round(100 * s.bytesSent / s.bytesTotal) : 100;
-    html += '<div class="card"><div class="stat-grid"><div><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">送信済み（枚）</div></div>';
-    html += '<div><div class="n" style="color:var(--accent)">' + s.unsent + '</div><div class="l">未送信（枚）</div></div>';
-    html += '<div><div class="n" style="color:' + (s.failed ? 'var(--err)' : 'var(--sub)') + '">' + s.failed + '</div><div class="l">失敗・再試行待ち（枚）</div></div></div>';
+    html += '<div class="card"><div class="stat-grid"><div class="stat-box"><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">✓ 送信済み（枚）</div></div>';
+    html += '<div class="stat-box"><div class="n" style="color:var(--accent)">' + s.unsent + '</div><div class="l">↑ 未送信（枚）</div></div>';
+    html += '<div class="stat-box"><div class="n" style="color:' + (s.failed ? 'var(--err)' : 'var(--sub)') + '">' + s.failed + '</div><div class="l">! 失敗・再試行待ち</div></div></div>';
     html += '<div class="breakdown"><div class="sub"><b>未送信の内訳</b>（1枚の写真は、写真 → 正解 → 切り出し の順に送ります）</div><div class="bd-row"><span>写真</span><b>' + s.imgPending + ' 枚</b></div><div class="bd-row"><span>正解データ</span><b>' + s.labelsPending + ' 枚</b></div><div class="bd-row"><span>切り出し</span><b>' + s.cropsPending + ' 個</b></div>' +
       (s.cropsTotal ? '<div class="sub" style="margin-top:4px">切り出し 送信済み ' + s.cropsDone + ' ／ 全 ' + s.cropsTotal + ' 個' + (s.cropsSkipped ? '（うち ' + s.cropsSkipped + ' 個はPCで作ります）' : '') + '</div>' : '') + '</div>';
-    html += '<div class="bar ' + (s.unsent ? '' : 'ok') + '"><i style="width:' + pct + '%"></i></div>';
+    html += '<div class="bar ' + (s.unsent ? '' : 'ok') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="写真の送信進捗"><i style="width:' + pct + '%"></i></div>';
     html += '<div class="row between sub" style="margin-top:6px"><span>写真 ' + U.fmtBytes(s.bytesSent) + ' / ' + U.fmtBytes(s.bytesTotal) + '</span><span>方式 ' + s.method + (s.method === 'B' ? '（直接）' : '（GAS経由）') + '</span></div>';
-    html += '<div style="height:10px"></div><button id="btn-resend" class="btn block small" type="button"' + (s.configured ? '' : ' disabled') + '>今すぐ送信する</button></div>';
+    html += '<div style="height:12px"></div><button id="btn-resend" class="btn block small" type="button"' + (s.configured ? '' : ' disabled') + '>今すぐ送信する</button></div>';
     var photos = store.photos();
     if (!photos.length) html += '<div class="empty">送信する写真はまだありません。</div>';
     photos.slice(0, 60).forEach(function (p) {
       var is = imgStatus(p), ls = labelStatus(p), cs = cropStatus(p);
       var cur = s.current && s.current.photoId === p.photoId;
-      html += '<div class="card send-card" data-open="' + p.photoId + '"><div class="th"' + bgStyle(p) + '></div><div class="grow"><div class="row between"><b>' + esc(shortId(p.photoId)) + '</b><span class="sub">' + U.fmtBytes(p.size) + '</span></div>';
+      var aria = shortId(p.photoId) + '、写真 ' + is.t + '、' + ls.t + (cs ? '、' + cs.t : '');
+      html += '<button type="button" class="card send-card" data-open="' + p.photoId + '" aria-label="' + esc(aria) + '"><div class="th"' + bgStyle(p) + '></div><div class="grow"><div class="row between"><b>' + esc(shortId(p.photoId)) + '</b><span class="sub">' + U.fmtBytes(p.size) + '</span></div>';
       html += '<div class="chips">' + chip({ t: '写真 ' + is.t, c: is.c }) + chip(ls) + (cs ? chip(cs) : '') + '</div>';
       if (cur) html += '<div class="mini-bar"><i style="width:' + Math.round(s.current.ratio * 100) + '%"></i></div>';
-      if (p.err) html += '<div class="errline">' + esc(p.err.message) + '（' + p.err.count + '回目）</div>';
-      if (p.labelErr) html += '<div class="errline">正解: ' + esc(p.labelErr.message) + '</div>';
-      if (p.cropErr) html += '<div class="errline">切り出し: ' + esc(p.cropErr.message) + '（' + p.cropErr.count + '回目）</div>';
-      html += '</div></div>';
+      if (p.err) html += '<div class="errline">! ' + esc(p.err.message) + '（' + p.err.count + '回目）</div>';
+      if (p.labelErr) html += '<div class="errline">! 正解: ' + esc(p.labelErr.message) + '</div>';
+      if (p.cropErr) html += '<div class="errline">! 切り出し: ' + esc(p.cropErr.message) + '（' + p.cropErr.count + '回目）</div>';
+      html += '</div></button>';
     });
     if (photos.length > 60) html += '<p class="sub" style="text-align:center">新しい 60 枚を表示しています</p>';
     v.innerHTML = html;
@@ -621,19 +803,82 @@
 
   // ------------------------------------------------------------ ラベル付け
   var labeler = null;
-  var lb = { photo: null, dirty: false, sheetBox: null };
+  var lb = { photo: null, dirty: false, sheetBox: null, undoStack: [] };
+
+  function snapshotBoxes() {
+    if (!labeler) return null;
+    return {
+      selectedId: labeler.selectedId,
+      boxes: labeler.boxes.map(function (b) { return Object.assign({}, b); })
+    };
+  }
+  function pushUndo() {
+    var snap = snapshotBoxes();
+    if (!snap) return;
+    lb.undoStack.push(snap);
+    if (lb.undoStack.length > 30) lb.undoStack.shift();
+    updateUndoBtn();
+  }
+  function updateUndoBtn() {
+    var btn = $('lb-undo');
+    if (btn) btn.disabled = lb.undoStack.length === 0;
+  }
+  function doUndo() {
+    if (!labeler || !lb.undoStack.length) return;
+    var snap = lb.undoStack.pop();
+    labeler.boxes = snap.boxes;
+    labeler.selectedId = labeler.getBox(snap.selectedId) ? snap.selectedId : null;
+    labeler.draw();
+    lb.dirty = true;
+    updateUndoBtn();
+    renderPanel();
+    toast('1つ前に戻しました', 1600);
+  }
+  function applyPrevLabels() {
+    if (!labeler || !lb.photo) return;
+    var prev = settings.get().lastLabels || [];
+    var order = labeler.ordered();
+    if (!prev.length || !order.length) return;
+    pushUndo();
+    var n = Math.min(order.length, prev.length);
+    for (var i = 0; i < n; i++) {
+      var b = order[i], pr = prev[i];
+      b.name = pr.name;
+      b.nameSource = pr.nameSource;
+      b.catalogPriority = pr.catalogPriority;
+      b.form = pr.form || b.form;
+      b.side = pr.side || b.side;
+    }
+    lb.dirty = true;
+    labeler.draw();
+    var nextUn = labeler.ordered().find(function (x) { return !x.name; });
+    if (nextUn) labeler.select(nextUn.id);
+    else renderPanel();
+    toast('前回の薬剤名 ' + n + ' 件を引き継ぎました（戻すで取消可）', 3000);
+  }
 
   function ensureLabeler() {
     if (!labeler) {
       labeler = new PTP.Labeler($('lb-canvas'), $('lb-stage'));
+      labeler.onBeforeChange = function () { pushUndo(); };
       labeler.onSelect = function () { renderPanel(); };
       labeler.onChange = function () { lb.dirty = true; renderPanel(); };
-      labeler.onCreate = function (b) { lb.dirty = true; openSheet(b); };
+      labeler.onCreate = function (b) {
+        lb.dirty = true;
+        if (lb.photo && lb.photo.single) { applySingleDrug(b); labeler.draw(); renderPanel(); return; }   // 単剤評価: 薬剤名は自動
+        openSheet(b);
+      };
       labeler.onMode = function (on) { $('lb-draw').setAttribute('aria-pressed', on ? 'true' : 'false'); };
     }
     return labeler;
   }
 
+  /** 単剤評価: 枠に、撮影前に選んだ薬剤名を入れる */
+  function applySingleDrug(b) {
+    var d = lb.photo && lb.photo.single;
+    if (!d) return;
+    b.name = d.name; b.nameSource = d.source; b.catalogPriority = d.source === 'catalog' ? d.priority : null;
+  }
   function cloneObjects(arr) {
     return arr.map(function (o) {
       return {
@@ -647,9 +892,12 @@
   async function openLabeler(photoId) {
     var p = store.photo(photoId);
     if (!p) return;
-    lb.photo = p; lb.dirty = false;
+    hideToast();
+    lb.photo = p; lb.dirty = false; lb.undoStack = [];
+    updateUndoBtn();
+    document.body.classList.add('lb-open');
     $('labeler').hidden = false;
-    $('lb-title').textContent = shortId(photoId) + '・' + p.purpose;
+    $('lb-title').textContent = shortId(photoId) + '・' + (p.single ? '単剤評価：' + p.single.name : p.purpose);
     $('lb-privacy').checked = !!(p.label && p.label.noPersonalInfo);
     var L = ensureLabeler();
     L.defaults = { form: settings.get().lastForm, side: settings.get().lastSide };
@@ -660,22 +908,38 @@
     $('lb-busy').hidden = false;
     $('lb-busy-text').textContent = '画像を読み込んでいます…';
     renderPanel();
-    var vb = await store.getView(photoId);
-    if (!vb && !p.blobDeleted) {
-      // 縮小画像が無ければ原本から作り直す
-      var ob = await store.getBlob(photoId);
-      if (ob) { try { await prepare(p, ob); await store.savePhoto(p); vb = await store.getView(photoId); } catch (e) { /* 下で扱う */ } }
-    }
-    if (!vb) { $('lb-busy').hidden = true; toast('画像を読み込めません', 4000); return; }
     var bmp = null;
-    try { bmp = await createImageBitmap(vb); } catch (e) {
-      var ld = await loadImage(vb); bmp = ld.im;
+    if (hotView && hotView.photoId === photoId) {
+      bmp = hotView.bmp;
+      hotView = null;                              // 所有権を labeler へ移す（二重デコード回避）
+    } else {
+      if (pendingViews.has(photoId)) { try { await pendingViews.get(photoId); } catch (e) { /* 無視 */ } }
+      var vb = await store.getView(photoId);
+      if (!vb && !p.blobDeleted) {
+        // 縮小画像が無ければ原本から作り直す
+        var ob = await store.getBlob(photoId);
+        if (ob) { try { await prepare(p, ob, false); await store.savePhoto(p); vb = await store.getView(photoId); } catch (e) { /* 下で扱う */ } }
+      }
+      if (!vb) { $('lb-busy').hidden = true; toast('画像を読み込めません', 4000); return; }
+      try { bmp = await createImageBitmap(vb); } catch (e) {
+        var ld = await loadImage(vb); bmp = ld.im;
+      }
     }
-    if (lb.photo !== p) return;
+    if (lb.photo !== p) {
+      if (bmp && typeof bmp.close === 'function') { try { bmp.close(); } catch (e) { /* 無視 */ } }
+      return;
+    }
     L.setImage(bmp, p.width, p.height);
     var boxes;
     if (p.draft) boxes = cloneObjects(p.draft);
     else if (p.label) boxes = cloneObjects(p.label.objects);
+    else if (p.single) {
+      // 単剤評価: 自動枠のうち最もそれらしい1つだけ出し、薬剤名は自動で入れる。無ければ枠なし（手で描く）
+      var best = U.pickSingleBox(p.autoBoxes);
+      boxes = best ? [{ id: null, x0: best.x0, y0: best.y0, x1: best.x1, y1: best.y1, name: p.single.name, nameSource: p.single.source,
+        catalogPriority: p.single.source === 'catalog' ? p.single.priority : null,
+        form: settings.get().lastForm, side: settings.get().lastSide, boxSource: 'auto', note: '' }] : [];
+    }
     else boxes = (p.autoBoxes || []).map(function (b) {
       return { id: null, x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, name: null, nameSource: null, catalogPriority: null, form: settings.get().lastForm, side: settings.get().lastSide, boxSource: 'auto', note: '' };
     });
@@ -685,12 +949,14 @@
       if (p.detect && p.detect.ran && !p.detect.error) {
         $('lb-busy').hidden = false;
         $('lb-busy').classList.add('done');
-        $('lb-busy-text').textContent = boxes.length ? '自動で ' + boxes.length + ' 個の枠を見つけました（未確認）' : '枠は見つかりませんでした。ドラッグで描いてください';
+        $('lb-busy-text').textContent = p.single ? (boxes.length ? '最もそれらしい枠を1つ出しました。必要なら直してください' : '枠は見つかりませんでした。ドラッグで1つ描いてください')
+          : boxes.length ? '自動で ' + boxes.length + ' 個の枠を見つけました（未確認）' : '枠は見つかりませんでした。ドラッグで描いてください';
         setTimeout(function () { $('lb-busy').hidden = true; $('lb-busy').classList.remove('done'); }, 2600);
       }
     }
     var firstUnnamed = L.ordered().find(function (b) { return !b.name; });
     if (firstUnnamed && !p.label) L.select(firstUnnamed.id);
+    else if (p.single && !p.label && boxes.length === 1) L.select(L.ordered()[0].id);   // 単剤評価: 枠を選んでおく（フル/断片・表/裏をすぐ押せる）
     renderPanel();
   }
 
@@ -703,27 +969,77 @@
     }
     $('labeler').hidden = true;
     $('sheet').hidden = true;
-    lb.photo = null; lb.dirty = false;
+    document.body.classList.remove('lb-open');
+    if (labeler) labeler.setImage(null, 0, 0);
+    lb.photo = null; lb.dirty = false; lb.undoStack = [];
     renderCurrent(true);
+  }
+
+  function updateSaveHints(order) {
+    var unnamed = order.filter(function (x) { return !x.name; }).length;
+    var priv = $('lb-privacy');
+    var chkLabel = priv ? priv.closest('.check') : null;
+    if (chkLabel) chkLabel.classList.toggle('attn', order.length > 0 && unnamed === 0 && !priv.checked);
+    var saveBtn = $('lb-save');
+    if (saveBtn) {
+      saveBtn.textContent = unnamed > 0 ? '保存して次へ（未 ' + unnamed + '）' : '保存して次へ';
+    }
+  }
+
+  function renderStrip(order, sel) {
+    var strip = $('lb-strip');
+    if (!strip) return;
+    if (!labeler || !lb.photo) { strip.innerHTML = ''; return; }
+    var parts = [];
+    var unnamed = 0;
+    for (var i = 0; i < order.length; i++) {
+      var x = order[i];
+      if (!x.name) unnamed++;
+      var isSel = sel && sel.id === x.id;
+      var cls = 'bx-pill ' + (isSel ? 'sel' : (x.name ? 'ok' : 'warn'));
+      var txt = x.name ? x.name : '未確認';
+      var aria = '枠 ' + (i + 1) + '、' + (x.name ? x.name + '、' + x.form + '、' + x.side : '薬剤名未設定');
+      parts.push('<button type="button" class="' + cls + '" data-boxid="' + x.id + '" role="listitem" aria-current="' + (isSel ? 'true' : 'false') + '" aria-label="' + esc(aria) + '"><span class="bx-n" aria-hidden="true">' + (i + 1) + '</span><span class="bx-nm">' + esc(txt) + '</span></button>');
+    }
+    var prev = settings.get().lastLabels || [];
+    if (unnamed > 0 && prev.length && order.length && !(lb.photo && lb.photo.single)) {
+      var cnt = Math.min(order.length, prev.length);
+      parts.push('<button type="button" id="lb-copy-prev" class="bx-pill prev-btn" aria-label="直前の写真と同じ薬剤の並びを引き継ぐ">↺ 前回の並び (' + cnt + ')</button>');
+    }
+    strip.innerHTML = parts.join('');
+    if (sel) {
+      var activeEl = strip.querySelector('[data-boxid="' + sel.id + '"]');
+      if (activeEl && activeEl.scrollIntoView) {
+        try { activeEl.scrollIntoView({ inline: 'nearest', block: 'nearest' }); } catch (e) { /* 無視 */ }
+      }
+    } else {
+      strip.scrollLeft = 0;
+    }
   }
 
   function renderPanel() {
     var panel = $('lb-panel');
-    if (!labeler || !lb.photo) { panel.innerHTML = ''; return; }
+    if (!labeler || !lb.photo) { panel.innerHTML = ''; renderStrip([], null); return; }
     var b = labeler.selected();
     var order = labeler.ordered();
     var named = order.filter(function (x) { return x.name; }).length;
+    renderStrip(order, b);
+    updateSaveHints(order);
     var html;
     if (!b) {
+      if (lb.photo && lb.photo.single) {
+        html = '<div class="hint"><b style="color:var(--text)">単剤評価：' + esc(lb.photo.single.name) + '</b>　枠 ' + order.length + ' 個<br>' + (order.length === 1 ? '枠をタップするとフル/断片・表/裏を選べます。' : '枠は<b>ちょうど1つ</b>にしてください（ドラッグで描く／枠を選んで削除）。') + '</div>';
+      } else
       html = '<div class="hint"><b style="color:var(--text)">' + order.length + ' 枠</b>（薬剤名あり ' + named + ' ／ 未設定 ' + (order.length - named) + '）<br>' +
-        '枠をタップで選択・ドラッグで移動／四隅と辺の丸で変形。何もない所をドラッグすると新しい枠。2本指で拡大・移動。<br>点線＝自動で見つけた未確認の枠。</div>';
+        '上の枠一覧または写真上の枠をタップで選択。ドラッグで移動・丸で変形。何もない所をドラッグすると新しい枠。</div>';
     } else {
       var n = order.indexOf(b) + 1;
-      html = '<div class="row between" style="margin-bottom:6px"><b>枠 ' + n + '</b><span class="chip ' + (b.name ? 'ok' : 'warn') + '">' + (b.name ? '確定' : '未確認') + (b.boxSource === 'manual' ? '・手描き' : '') + '</span></div>';
-      html += '<button class="name-btn' + (b.name ? '' : ' empty') + '" id="pn-name" type="button"><span class="nm">' + (b.name ? esc(b.name) : '薬剤名を選ぶ') + '</span><span>›</span></button>';
-      html += '<div class="opts"><div class="seg" data-seg="form"><button type="button" data-v="フル" class="' + (b.form === 'フル' ? 'on' : '') + '">フル</button><button type="button" data-v="断片" class="' + (b.form === '断片' ? 'on' : '') + '">断片</button></div>';
-      html += '<div class="seg" data-seg="side"><button type="button" data-v="表" class="' + (b.side === '表' ? 'on' : '') + '">表</button><button type="button" data-v="裏" class="' + (b.side === '裏' ? 'on' : '') + '">裏</button></div>';
-      html += '<button class="btn danger small" id="pn-del" type="button">削除</button></div>';
+      html = '<div class="row between" style="margin-bottom:6px"><b>枠 ' + n + ' / ' + order.length + '</b><span class="chip ' + (b.name ? 'ok' : 'warn') + '">' + (b.name ? '✓ 確定' : '! 未確認') + (b.boxSource === 'manual' ? '・手描き' : '') + '</span></div>';
+      var singleLocked = !!(lb.photo && lb.photo.single);
+      html += '<button class="name-btn' + (b.name ? '' : ' empty') + '" id="pn-name" type="button"' + (singleLocked ? ' disabled aria-disabled="true"' : '') + '><span class="nm">' + (b.name ? esc(b.name) : '薬剤名を選ぶ') + '</span><span aria-hidden="true">›</span></button>';
+      html += '<div class="opts"><div class="seg" data-seg="form" role="group" aria-label="シートの形状"><button type="button" data-v="フル" class="' + (b.form === 'フル' ? 'on' : '') + '" aria-pressed="' + (b.form === 'フル') + '">フル</button><button type="button" data-v="断片" class="' + (b.form === '断片' ? 'on' : '') + '" aria-pressed="' + (b.form === '断片') + '">断片</button></div>';
+      html += '<div class="seg" data-seg="side" role="group" aria-label="シートの表裏"><button type="button" data-v="表" class="' + (b.side === '表' ? 'on' : '') + '" aria-pressed="' + (b.side === '表') + '">表</button><button type="button" data-v="裏" class="' + (b.side === '裏' ? 'on' : '') + '" aria-pressed="' + (b.side === '裏') + '">裏</button></div>';
+      html += '<button class="btn danger small" id="pn-del" type="button" aria-label="枠 ' + n + ' を削除">削除</button></div>';
     }
     panel.innerHTML = html;
   }
@@ -733,55 +1049,110 @@
   function pushRecent(item) {
     var r = recents().filter(function (x) { return x.label !== item.label; });
     r.unshift(item);
-    settings.set({ recent: r.slice(0, 10) });
+    settings.set({ recent: r.slice(0, 10) }, { silent: true });
+  }
+  var sheetFilter = 'all';   // 'all' | 'eval41'
+  function setSheetFilter(f) {
+    sheetFilter = f;
+    document.querySelectorAll('#sheet-tabs [data-sfilter]').forEach(function (b) {
+      var on = b.dataset.sfilter === f;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+  }
+  /** 撮影前に薬剤を1つ選ぶ（単剤評価）。選んだら cb({name, source, priority}) */
+  function openSheetPick(cb) {
+    lb.sheetPick = cb;
+    openSheet(null);
   }
   function openSheet(box) {
+    if (box) lb.sheetPick = null;
     lb.sheetBox = box;
     $('sheet').hidden = false;
     $('sheet-q').value = '';
+    $('sheet-clear').hidden = true;
+    setSheetFilter('all');
     renderSheet('');
     setTimeout(function () { $('sheet-q').focus(); }, 60);
   }
   function drugRow(label, tag, attrs, cls) {
-    return '<button type="button" class="drug ' + (cls || '') + '" ' + attrs + '>' + (tag ? '<span class="tag">' + tag + '</span>' : '') + '<span>' + esc(label) + '</span></button>';
+    return buildDrugRowHtml(label, tag, attrs, cls);
   }
-  function renderSheet(query) {
+  var sheetShowAll = false;
+  function renderSheet(query, showAll) {
+    sheetShowAll = !!showAll;
+    $('sheet-clear').hidden = !query;
     var nq = U.normalizeQuery(query);
-    var html = '';
+    var parts = [];
     var rec = recents();
-    var recSet = {};
-    rec.forEach(function (r) { recSet[r.label] = 1; });
-    function recRows() {
-      return rec.map(function (r) {
-        return r.source === 'catalog' && DRUG_BY_P[r.priority]
-          ? drugRow(r.label, r.priority <= 41 ? '評価' : '', 'data-kind="catalog" data-p="' + r.priority + '"')
-          : drugRow(r.label, '自由', 'data-kind="free" data-name="' + esc(r.label) + '"');
-      }).join('');
+    var recSet = Object.create(null);
+    for (var ri = 0; ri < rec.length; ri++) recSet[rec[ri].label] = 1;
+    function recChips() {
+      var out = ['<div class="recent-grid">'];
+      for (var i = 0; i < rec.length; i++) {
+        var r = rec[i];
+        var d = r.source === 'catalog' ? DRUG_BY_P[r.priority] : null;
+        if (sheetFilter === 'eval41' && (!d || !d.is41)) continue;
+        if (d) out.push(buildDrugRowHtml(d.label, d.is41 ? '★ 評価' : '', 'data-kind="catalog" data-p="' + d.priority + '"', 'rec-chip'));
+        else out.push(buildDrugRowHtml(r.label, '自由', 'data-kind="free" data-name="' + esc(r.label) + '"', 'rec-chip'));
+      }
+      out.push('</div>');
+      return out.length > 2 ? out.join('') : '';
     }
     if (!nq) {
-      if (rec.length) html += '<div class="sheet-sec">最近使った</div>' + recRows();
-      html += '<div class="sheet-sec">評価の41薬剤</div>';
-      DRUGS.filter(function (d) { return d.cohort === 'existing_41'; }).forEach(function (d) {
-        html += drugRow(d.label, '評価', 'data-kind="catalog" data-p="' + d.priority + '"');
-      });
-      html += '<div class="sheet-sec">その他の薬剤は、名前を入力して探します（全 ' + DRUGS.length + ' 種）</div>';
+      var rc = rec.length ? recChips() : '';
+      if (rc) parts.push('<div class="sheet-sec">最近使った（1タップ選択）</div>', rc);
+      parts.push('<div class="sheet-sec">★ 評価の41薬剤</div>', DRUG_41_HTML);
+      if (sheetFilter !== 'eval41') {
+        parts.push('<div class="sheet-sec">その他の薬剤は、名前を入力して探します（全 ' + DRUGS.length + ' 種）</div>');
+      }
     } else {
-      var matches = DRUGS.filter(function (d) { return d.n.indexOf(nq) >= 0; });
-      matches.sort(function (a, b) { return (recSet[b.label] ? 1 : 0) - (recSet[a.label] ? 1 : 0) || a.priority - b.priority; });
-      html += '<div class="sheet-sec">' + matches.length + ' 件' + (matches.length > 100 ? '（上位100件を表示）' : '') + '</div>';
-      matches.slice(0, 100).forEach(function (d) {
-        html += drugRow(d.label, d.cohort === 'existing_41' ? '評価' : '', 'data-kind="catalog" data-p="' + d.priority + '"');
-      });
+      var recHits = [], evalPrefix = [], evalSub = [], otherPrefix = [], otherSub = [];
+      for (var i = 0; i < DRUGS.length; i++) {
+        var d = DRUGS[i];
+        if (sheetFilter === 'eval41' && !d.is41) continue;
+        var pos = d.n.indexOf(nq);
+        if (pos < 0) continue;
+        if (recSet[d.label]) recHits.push(d);
+        else if (d.is41) (pos === 0 ? evalPrefix : evalSub).push(d);
+        else (pos === 0 ? otherPrefix : otherSub).push(d);
+      }
+      var matches = recHits.concat(evalPrefix, evalSub, otherPrefix, otherSub);
+      var limit = sheetShowAll ? 200 : 50;
+      parts.push('<div class="sheet-sec">' + matches.length + ' 件' + (matches.length > limit ? '（上位' + limit + '件を表示）' : '') + '</div>');
+      var end = Math.min(matches.length, limit);
+      for (var j = 0; j < end; j++) parts.push(matches[j].rowHtml);
+      if (matches.length > limit) {
+        parts.push('<button type="button" class="btn block small" id="sheet-more" style="margin:6px 0">残り ' + (matches.length - limit) + ' 件も表示</button>');
+      }
       var free = String(query).trim();
-      html += '<div class="sheet-sec">一覧に無いとき</div>' + drugRow('「' + free + '」を一覧に無い薬剤として入力', '', 'data-kind="free" data-name="' + esc(free) + '"', 'free');
+      parts.push('<div class="sheet-sec">一覧に無いとき</div>', drugRow('「' + free + '」を一覧に無い薬剤として入力', '', 'data-kind="free" data-name="' + esc(free) + '"', 'free'));
     }
-    $('sheet-list').innerHTML = html;
-    $('sheet-list').scrollTop = 0;
+    var listEl = $('sheet-list');
+    listEl.innerHTML = parts.join('');
+    if (!showAll) listEl.scrollTop = 0;
   }
 
   function chooseDrug(kind, el) {
+    if (lb.sheetPick) {
+      var item = null;
+      if (kind === 'catalog') {
+        var dd = DRUG_BY_P[parseInt(el.dataset.p, 10)];
+        if (dd) { item = { name: dd.label, source: 'catalog', priority: dd.priority }; pushRecent({ label: dd.label, source: 'catalog', priority: dd.priority }); }
+      } else {
+        var fn = String(el.dataset.name || '').trim().slice(0, 100);
+        if (fn) { item = { name: fn, source: 'free', priority: null }; pushRecent({ label: fn, source: 'free', priority: null }); }
+      }
+      if (!item) return;
+      var cb = lb.sheetPick;
+      lb.sheetPick = null;
+      $('sheet').hidden = true;
+      cb(item);
+      return;
+    }
     var b = lb.sheetBox || (labeler && labeler.selected());
     if (!b) return;
+    pushUndo();
     if (kind === 'catalog') {
       var d = DRUG_BY_P[parseInt(el.dataset.p, 10)];
       if (!d) return;
@@ -811,6 +1182,10 @@
       toast('薬剤名が未設定の枠が ' + unnamed.length + ' 個あります（不要なら削除）', 3600);
       return;
     }
+    if (p.single && boxes.length !== 1) {
+      toast('単剤評価は、枠をちょうど1つにしてください（いま ' + boxes.length + ' 個）', 3600);
+      return;
+    }
     if (!$('lb-privacy').checked) {
       toast('「患者情報・個人名が写っていない」にチェックを入れてください', 3600);
       $('lb-privacy').focus();
@@ -820,6 +1195,7 @@
       var ok = await confirmDialog('物体（薬剤）が1つも無い写真として保存します。よろしいですか？', { ok: '保存する' });
       if (!ok) return;
     }
+    hideToast();
     p.label = {
       labeledAt: U.isoLocal(new Date()), noPersonalInfo: true,
       objects: boxes.map(function (b) {
@@ -830,17 +1206,25 @@
     p.labelVersion = (p.labelVersion || 0) + 1;
     p.labelState = 'pending';
     p.labelErr = null;
-    // 各物体を元画像から切り出して、送信待ちに入れる（古い切り出しはドライブ側で捨てる）
-    busy(true, '切り出しを作っています…');
+    // 切り出しの計画だけ即座に立て、PNG 作成は保存後に裏で順番に処理する（次の撮影を待たせない）
     var cinfo;
-    try { cinfo = await PTP.crops.rebuild(p); }
+    try { cinfo = await PTP.crops.plan(p); }
     catch (e) { cinfo = PTP.crops.markAllError(p, e); }
-    busy(false);
     await store.savePhoto(p);
+    if (boxes.length) {
+      settings.set({
+        lastLabels: boxes.map(function (b) {
+          return { name: b.name, nameSource: b.nameSource, catalogPriority: b.catalogPriority, form: b.form, side: b.side };
+        })
+      }, { silent: true });
+    }
     lb.dirty = false;
     var sessKey = p.sessionKey;
     $('labeler').hidden = true;
+    document.body.classList.remove('lb-open');
+    if (labeler) labeler.setImage(null, 0, 0);
     lb.photo = null;
+    if (cinfo.planned > 0) PTP.crops.enqueueBuild(p.photoId);
     sync.kick(true);
     var note = '';
     if (cinfo.noOriginal) note += '\n原本が端末に無いため、切り出し ' + cinfo.noOriginal + ' 個はPCで作ります。';
@@ -861,18 +1245,31 @@
     $('pill').addEventListener('click', function () { showTab('status'); });
 
     document.body.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-go],[data-open],[data-purpose],[data-back],#btn-start,#btn-camera,#btn-library,#btn-end,#btn-resend,#btn-save-conn,#btn-import,#btn-copylink,#btn-reset-method,#admin-close');
+      var t = e.target.closest('[data-go],[data-open],[data-purpose],[data-back],[data-lstate],#btn-start,#btn-pick-drug,#btn-change-drug,#btn-camera,#btn-library,#btn-end,#btn-resend,#btn-save-conn,#btn-import,#btn-copylink,#btn-reset-method,#admin-close');
       if (!t) return;
       if (t.dataset.go) { showTab(t.dataset.go); return; }
       if (t.dataset.back) { showTab(prevTab); return; }
       if (t.dataset.open) { openLabeler(t.dataset.open); return; }
+      if (t.dataset.lstate) { listStateFilter = t.dataset.lstate; renderList(); return; }
       if (t.dataset.purpose) {
         startForm.purpose = t.dataset.purpose;     // 入力中の略称を消さないよう、再描画せず見た目だけ切り替える
-        document.querySelectorAll('.purpose').forEach(function (b) { b.classList.toggle('on', b === t); });
+        document.querySelectorAll('.purpose').forEach(function (b) {
+          var on = b === t;
+          b.classList.toggle('on', on);
+          b.setAttribute('aria-pressed', on ? 'true' : 'false');
+        });
+        var sp = $('single-pick');
+        if (sp) sp.hidden = startForm.purpose !== '単剤評価';
         return;
       }
       switch (t.id) {
         case 'btn-start': startSession(); break;
+        case 'btn-pick-drug': openSheetPick(function (item) { startForm.drug = item; var bt = $('btn-pick-drug'); if (bt) { bt.classList.remove('empty'); bt.querySelector('.nm').textContent = item.name; } }); break;
+        case 'btn-change-drug': {
+          var cs = activeSession();
+          if (cs) openSheetPick(function (item) { cs.drug = item; store.saveSession(cs).then(function () { renderCapture(); toast('薬剤を「' + item.name + '」に変えました'); }); });
+          break;
+        }
         case 'btn-camera': $('file-camera').click(); break;
         case 'btn-library': $('file-library').click(); break;
         case 'btn-end': endSession(); break;
@@ -925,10 +1322,24 @@
     $('lb-back').addEventListener('click', function () { closeLabeler(true); });
     $('lb-save').addEventListener('click', saveLabel);
     $('lb-save-top').addEventListener('click', saveLabel);
+    $('lb-undo').addEventListener('click', doUndo);
     $('lb-fit').addEventListener('click', function () { labeler && labeler.fit(); });
     $('lb-zoomin').addEventListener('click', function () { labeler && labeler.zoomBy(1.5); });
     $('lb-zoomout').addEventListener('click', function () { labeler && labeler.zoomBy(1 / 1.5); });
     $('lb-draw').addEventListener('click', function () { if (labeler) labeler.setDrawMode(!labeler.drawMode); });
+    $('lb-privacy').addEventListener('change', function () {
+      if (labeler) updateSaveHints(labeler.ordered());
+    });
+    $('lb-strip').addEventListener('click', function (e) {
+      if (e.target.closest('#lb-copy-prev')) { applyPrevLabels(); return; }
+      var btn = e.target.closest('[data-boxid]');
+      if (!btn || !labeler) return;
+      var id = parseInt(btn.dataset.boxid, 10);
+      var b = labeler.getBox(id);
+      if (!b) return;
+      labeler.select(id);
+      labeler.focusBox(b);
+    });
     $('lb-panel').addEventListener('click', function (e) {
       var b = labeler && labeler.selected();
       if (!b) return;
@@ -939,6 +1350,7 @@
       var seg = t.closest('[data-seg]');
       if (seg && t.dataset.v) {
         var k = seg.dataset.seg;
+        if (b[k] !== t.dataset.v) pushUndo();
         b[k] = t.dataset.v;
         lb.dirty = true;
         if (k === 'form') { settings.set({ lastForm: t.dataset.v }); labeler.defaults.form = t.dataset.v; }
@@ -947,13 +1359,26 @@
       }
     });
     $('sheet-q').addEventListener('input', function () { renderSheet($('sheet-q').value); });
+    $('sheet-clear').addEventListener('click', function () {
+      $('sheet-q').value = '';
+      renderSheet('');
+      $('sheet-q').focus();
+    });
+    $('sheet-tabs').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-sfilter]');
+      if (!b) return;
+      setSheetFilter(b.dataset.sfilter);
+      renderSheet($('sheet-q').value);
+    });
     $('sheet-close').addEventListener('click', function () {
       $('sheet').hidden = true;
+      lb.sheetPick = null;
       var b = lb.sheetBox; lb.sheetBox = null;
       // 描いたばかりで名前を決めずに閉じた枠は、そのまま残す（未確認）
       if (b && labeler) { labeler.draw(); renderPanel(); }
     });
     $('sheet-list').addEventListener('click', function (e) {
+      if (e.target.closest('#sheet-more')) { renderSheet($('sheet-q').value, true); return; }
       var t = e.target.closest('.drug');
       if (t) chooseDrug(t.dataset.kind, t);
     });
@@ -998,11 +1423,13 @@
     wire();
     wireLongPress();
     handleSetupHash();
+    // IndexedDB 初期化と薬剤一覧の取得・事前正規化を並列実行
+    var drugsP = loadDrugs().catch(function (e) { toast('薬剤名一覧を読めません: ' + e.message, 5000); });
     try { await store.init(); } catch (e) {
       $('view-capture').innerHTML = '<div class="banner err"><b>この端末の保存領域（IndexedDB）を開けません。</b><br>プライベートブラウズを使っている場合は通常のタブで開いてください。<br>' + esc(e && e.message || e) + '</div>';
       return;
     }
-    try { await loadDrugs(); } catch (e) { toast('薬剤名一覧を読めません: ' + e.message, 5000); }
+    await drugsP;
     registerSW();
     if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(function () {});
     showTab('capture');

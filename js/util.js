@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var PTP = (window.PTP = window.PTP || {});
-  PTP.VERSION = '1.2.0';
+  PTP.VERSION = '1.4.0';
 
   function pad(n, w) {
     var s = String(n);
@@ -139,7 +139,25 @@
   function cropFileName(photoId, index, side) { return photoId + '_' + pad(index, 2) + '_' + side + '.png'; }
   /** ドライブのルートからの相対パス（正解JSONの crop_file） */
   function cropRelPath(o, purpose, photoId, index) {
-    return CROP_ROOT + '/' + cropDirName(o.name, o.nameSource) + '/' + o.form + '/' + purpose + '/' + cropFileName(photoId, index, o.side);
+    return CROP_ROOT + '/' + cropDirName(o.name, o.nameSource) + '/' + o.form + '/' + normPurpose(purpose) + '/' + cropFileName(photoId, index, o.side);
+  }
+  /** 用途名。旧名（評価用）は 複数評価 に読み替える（設計書 §16）。端末内に旧名のデータが残っていても同じ扱いにする */
+  var LEGACY_PURPOSES = { '評価用': '複数評価' };
+  function normPurpose(p) { return Object.prototype.hasOwnProperty.call(LEGACY_PURPOSES, p) ? LEGACY_PURPOSES[p] : p; }
+  /** 正解JSON の scene。単剤評価だけ「単剤」、ほかは「複数」 */
+  function sceneOf(purpose) { return normPurpose(purpose) === '単剤評価' ? '単剤' : '複数'; }
+  /** 端末内に残る旧い crop_file（…/評価用/…）を新しい用途名に直す */
+  function normCropFile(f) {
+    return typeof f === 'string' ? f.replace(/^(薬剤別\/.+\/(?:フル|断片)\/)評価用\//, '$1複数評価/') : f;
+  }
+  /** 単剤評価で自動枠から「最もそれらしい1つ」を選ぶ。score（枠の中の塗りつぶし率）× 面積。無ければ null */
+  function pickSingleBox(boxes) {
+    var best = null, bs = -1;
+    (boxes || []).forEach(function (b) {
+      var s = (b.score == null ? 0.5 : b.score) * Math.max(0, (b.x1 - b.x0)) * Math.max(0, (b.y1 - b.y0));
+      if (s > bs) { bs = s; best = b; }
+    });
+    return best;
   }
   /** 正解JSON・切り出しで共通の bbox（整数・画像内に収める） */
   function bboxInt(o, W, H) {
@@ -153,6 +171,7 @@
     normalizeQuery: normalizeQuery, orderBoxes: orderBoxes, median: median,
     fmtBytes: fmtBytes, esc: esc, b64urlEncode: b64urlEncode, b64urlDecode: b64urlDecode,
     sleep: sleep, sha256Hex: sha256Hex, utf8Len: utf8Len,
+    normPurpose: normPurpose, sceneOf: sceneOf, normCropFile: normCropFile, pickSingleBox: pickSingleBox,
     CROP_MAX_PIXELS: CROP_MAX_PIXELS, cropDirName: cropDirName, cropFileName: cropFileName, cropRelPath: cropRelPath, bboxInt: bboxInt
   };
 
