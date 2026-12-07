@@ -69,7 +69,7 @@ p { margin: 6px 0; }
   backdrop-filter: saturate(1.8) blur(16px); -webkit-backdrop-filter: saturate(1.8) blur(16px);
   border-bottom: 1px solid var(--line); z-index: 5;
 }
-#topbar .title { flex: 1; font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
+#topbar .title { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; flex: 1; font-size: 20px; font-weight: 700; letter-spacing: 0.01em; }
 .icon-btn {
   width: 34px; height: 34px; border-radius: 50%; border: 1px solid var(--line);
   background: var(--card); font-weight: 700; color: var(--accent); font-size: 17px;

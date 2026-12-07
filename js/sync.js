@@ -553,6 +553,7 @@
   setInterval(function () { kick(false); }, 20000);
 
   PTP.sync = {
+    markAuthBlocked: function (msg) { blocked = { kind: 'auth', message: msg || '' }; PTP.emit('sync', {}); },
     kick: kick, summary: summary, buildLabelJson: buildLabelJson, buildSessionJson: buildSessionJson, ensureRemote: ensureRemote,
     photoState: photoState, cropStatusOf: cropStatusOf, cropsOf: cropsOf
   };

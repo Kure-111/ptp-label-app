@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>合言葉リンクの作成（研究者用）</title>
+<link rel="stylesheet" href="app.css">
+<style>
+  body { overflow: auto; height: auto; }
+  .wrap { max-width: 560px; margin: 0 auto; padding: 20px 16px 40px; }
+  .wrap h1 { font-size: 20px; margin: 0 0 6px; }
+  #qr-box { text-align: center; margin: 16px 0 8px; }
+  #qr { width: min(88vw, 420px); height: auto; image-rendering: pixelated; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  #link-out { width: 100%; word-break: break-all; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>合言葉リンクの作成</h1>
+  <p class="sub">研究者用です。合言葉はこのページの中だけで処理し、どこにも送りません。できたリンク（QR）を撮影者に渡します。<b>リンクは合言葉そのものなので、撮影者以外に見せないでください。</b></p>
+  <div class="card">
+    <label class="field" for="pass">合言葉</label>
+    <div class="row"><input type="password" id="pass" autocomplete="off" autocapitalize="off" spellcheck="false"><button id="toggle" class="btn small" type="button">表示</button></div>
+    <div style="height:12px"></div>
+    <button id="make" class="btn primary block" type="button">リンクを作る</button>
+  </div>
+  <div id="result" class="card" hidden>
+    <div class="sub">iPhone のカメラで読み取ると、アプリが開いて合言葉が設定されます。</div>
+    <div id="qr-box"><canvas id="qr"></canvas></div>
+    <textarea id="link-out" rows="3" readonly></textarea>
+    <div style="height:10px"></div>
+    <button id="copy" class="btn block" type="button">コピー</button>
+    <div id="msg" class="sub" style="margin-top:8px"></div>
+  </div>
+</div>
+<script src="js/util.js"></script>
+<script src="js/qr.js"></script>
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+  $('toggle').addEventListener('click', function () {
+    var p = $('pass'), show = p.type === 'password';
+    p.type = show ? 'text' : 'password';
+    $('toggle').textContent = show ? '隠す' : '表示';
+  });
+  function make() {
+    var pass = $('pass').value;
+    if (!pass) { $('msg').textContent = ''; $('result').hidden = true; $('pass').focus(); return; }
+    var base = location.origin + location.pathname.replace(/[^\/]*$/, '');
+    var link = base + '#k=' + PTP.util.b64urlEncode(pass);
+    $('link-out').value = link;
+    $('result').hidden = false;
+    try { PTP.qr.draw($('qr'), link, 8); $('msg').textContent = ''; }
+    catch (e) { $('msg').textContent = 'QR を作れませんでした: ' + e.message; }
+  }
+  $('make').addEventListener('click', make);
+  $('pass').addEventListener('keydown', function (e) { if (e.key === 'Enter') make(); });
+  $('copy').addEventListener('click', function () {
+    var t = $('link-out').value;
+    function ok() { $('msg').textContent = 'コピーしました（合言葉入りなので取り扱い注意）'; }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(ok, function () { $('link-out').select(); $('msg').textContent = '選択しました。長押しでコピーしてください'; });
+    else { $('link-out').select(); $('msg').textContent = '選択しました。長押しでコピーしてください'; }
+  });
+})();
+</script>
+</body>
+</html>

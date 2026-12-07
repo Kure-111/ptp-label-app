@@ -30,7 +30,6 @@
     <section id="view-capture" class="view" data-title="撮影"></section>
     <section id="view-list" class="view" data-title="一覧" hidden></section>
     <section id="view-status" class="view" data-title="送信状況" hidden></section>
-    <section id="view-settings" class="view" data-title="設定" hidden></section>
     <section id="view-how" class="view" data-title="仕組み" hidden></section>
   </main>
 
@@ -47,10 +46,6 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5"/><path d="M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
       <span>送信状況</span>
       <i id="tab-badge" class="badge" hidden></i>
-    </button>
-    <button class="tab" data-tab="settings" type="button">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>
-      <span>設定</span>
     </button>
   </nav>
 </div>
@@ -90,6 +85,14 @@
   </div>
 </div>
 
+<!-- 研究者用の隠しメニュー（画面上部のタイトルを約1秒長押しで開く） -->
+<div id="admin" class="overlay sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head"><b style="flex:1;font-size:17px">研究者用メニュー</b><button id="admin-close" class="btn-text" type="button">閉じる</button></div>
+    <div id="admin-body" class="sheet-list"></div>
+  </div>
+</div>
+
 <!-- 確認ダイアログ・トースト -->
 <div id="dialog" class="overlay dialog" hidden>
   <div class="dialog-card" role="dialog" aria-modal="true">
@@ -109,6 +112,7 @@
 <script src="js/util.js"></script>
 <script src="js/exif.js"></script>
 <script src="js/store.js"></script>
+<script src="js/qr.js"></script>
 <script src="js/api.js"></script>
 <script src="js/crops.js"></script>
 <script src="js/sync.js"></script>

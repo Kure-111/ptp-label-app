@@ -161,6 +161,7 @@
     }
   };
 
+  settings.DEFAULT_GAS_URL = DEFAULT_GAS_URL;
   PTP.settings = settings;
   PTP.store = store;
   settings.get();

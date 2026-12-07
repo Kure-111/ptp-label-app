@@ -86,8 +86,8 @@
     var s = sync.summary();
     var el = $('pill'), tx = $('pill-text');
     var cls = 'pill pill-idle', text;
-    if (s.blocked && s.blocked.kind === 'auth') { cls = 'pill pill-err'; text = '合言葉が違います'; }
-    else if (!s.configured) { cls = 'pill pill-warn'; text = s.unsent ? '未接続・未送信 ' + s.unsent + ' 枚' : '未接続（端末に保存）'; }
+    if (s.blocked && s.blocked.kind === 'auth') { cls = 'pill pill-err'; text = '合言葉が違います。研究者にリンクをもらい直してください'; }
+    else if (!s.configured) { cls = 'pill pill-warn'; text = s.unsent ? '合言葉リンクから開いてください・未送信 ' + s.unsent + ' 枚' : '合言葉リンクから開いてください'; }
     else if (!s.online) { cls = 'pill pill-warn'; text = s.unsent ? 'オフライン・未送信 ' + s.unsent + ' 枚' : 'オフライン'; }
     else if (s.current) { cls = 'pill pill-busy'; text = '送信中 ' + Math.round(s.current.ratio * 100) + '%・未送信 ' + s.unsent + ' 枚'; }
     else if (s.unsent) { cls = s.failed ? 'pill pill-warn' : 'pill pill-busy'; text = s.failed ? '未送信 ' + s.unsent + ' 枚（再試行待ち）' : '未送信 ' + s.unsent + ' 枚'; }
@@ -105,7 +105,7 @@
     if (name !== 'how' && name !== currentTab) prevTab = name;
     if (name === 'how' && currentTab !== 'how') prevTab = currentTab;
     currentTab = name;
-    ['capture', 'list', 'status', 'settings', 'how'].forEach(function (n) {
+    ['capture', 'list', 'status', 'how'].forEach(function (n) {
       $('view-' + n).hidden = (n !== name);
     });
     document.querySelectorAll('#tabbar .tab').forEach(function (b) {
@@ -123,7 +123,6 @@
     if (currentTab === 'capture') renderCapture();
     else if (currentTab === 'list') renderList();
     else if (currentTab === 'status') renderStatus();
-    else if (currentTab === 'settings') { if (force) renderSettings(); }
     else if (currentTab === 'how') { if (force) renderHow(); }
   }
 
@@ -164,7 +163,7 @@
     var sess = activeSession();
     var html = '';
     if (!settings.configured()) {
-      html += '<div class="banner warn"><b>接続設定がまだです。</b><br>撮影とラベル付けはこの端末に貯まり、設定後に自動で送ります。<br><a data-go="settings">設定を開く ›</a></div>';
+      html += '<div class="banner warn"><b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。<br>撮影とラベル付けはこの端末に貯まり、リンクを開くと自動で送ります。</div>';
     }
     if (!sess) {
       html += '<div class="card"><h2>撮影を始める</h2><p class="sub">写真の用途を決めてから撮影します（あとから変えられません）。</p>';
@@ -419,8 +418,8 @@
     var v = $('view-status');
     var s = sync.summary();
     var html = '';
-    if (s.blocked && s.blocked.kind === 'auth') html += '<div class="banner err"><b>合言葉が違います。</b> 設定で直すと、自動で送信を再開します。</div>';
-    if (!s.configured) html += '<div class="banner warn">接続設定がまだです。写真は端末に保存されています。<br><a data-go="settings">設定を開く ›</a></div>';
+    if (s.blocked && s.blocked.kind === 'auth') html += '<div class="banner err"><b>合言葉が違います。</b> 研究者にリンクをもらい直してください。新しいリンクを開くと、自動で送信を再開します。</div>';
+    if (!s.configured) html += '<div class="banner warn"><b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。写真は端末に保存されています。</div>';
     else if (!s.online) html += '<div class="banner warn">オフラインです。つながると自動で続きから送ります。</div>';
     var pct = s.bytesTotal ? Math.round(100 * s.bytesSent / s.bytesTotal) : 100;
     html += '<div class="card"><div class="stat-grid"><div><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">送信済み（枚）</div></div>';
@@ -450,15 +449,15 @@
 
   // ------------------------------------------------------------ 設定
   function renderSettings() {
-    var v = $('view-settings');
+    var v = $('admin-body');
     var s = settings.get();
     var html = '<div class="card"><h2>接続</h2>';
     html += '<label class="field" for="set-gas">GAS の URL</label><input type="url" id="set-gas" inputmode="url" placeholder="https://script.google.com/macros/s/…/exec" value="' + esc(s.gasUrl) + '" autocomplete="off" autocapitalize="off" spellcheck="false">';
     html += '<label class="field" for="set-pass">合言葉</label><input type="password" id="set-pass" value="' + esc(s.pass) + '" autocomplete="off">';
     html += '<div style="height:12px"></div><div class="row"><button id="btn-save-conn" class="btn primary grow" type="button">保存して接続テスト</button></div><div id="conn-result" style="margin-top:10px"></div>';
-    html += '<label class="field" for="set-import">設定リンクを貼り付けて取り込む</label><div class="row"><input type="text" id="set-import" placeholder="…#setup=… のリンク" autocomplete="off" autocapitalize="off"><button id="btn-import" class="btn small" type="button">取り込む</button></div>';
-    html += '<div class="sub" style="margin-top:6px">ホーム画面に追加したアプリは、Safari とは別の保存領域になります。リンクは Safari で開いたあと、こちらに貼り付けられます。</div>';
-    html += '<div style="height:10px"></div><button id="btn-copylink" class="btn small" type="button"' + (settings.configured() ? '' : ' disabled') + '>この端末の設定リンクをコピー</button></div>';
+    html += '<label class="field" for="set-import">設定リンクを貼り付けて取り込む</label><div class="row"><input type="text" id="set-import" placeholder="…#k=… のリンク" autocomplete="off" autocapitalize="off"><button id="btn-import" class="btn small" type="button">取り込む</button></div>';
+    html += '<div class="sub" style="margin-top:6px">ホーム画面に追加したアプリは、Safari とは別の保存領域になります。リンクを Safari で開いたあと、ここに貼り付けても取り込めます。</div>';
+    html += '<div style="height:10px"></div><button id="btn-copylink" class="btn small" type="button"' + (settings.configured() ? '' : ' disabled') + '>リンクを作る（QR・コピー）</button><div id="admin-qr" style="margin-top:12px" hidden></div></div>';
 
     html += '<div class="card"><h2>撮影</h2><label class="field" for="set-photog">撮影者の略称（既定）</label><input type="text" id="set-photog" maxlength="8" value="' + esc(s.photographer) + '">';
     html += '<div class="switch-row" style="margin-top:12px"><div><b>届いたら端末から原本を消す</b><div class="sub">到着確認のあとだけ消します（縮小画像は残るので、あとからラベルを直せます）</div></div><input type="checkbox" id="set-autodel"' + (s.autoDelete ? ' checked' : '') + '></div>';
@@ -491,14 +490,63 @@
     } else { var e2 = $('kv-persist'); if (e2) e2.textContent = '非対応'; }
   }
 
+  /** 合言葉入りリンク（#k=<base64url(合言葉)>）または旧形式（#setup=<base64url(JSON)>）を取り込む。貼り付けた文字列そのもの（base64url だけ）も受け付ける */
   function applySetup(code) {
-    var m = /#setup=([A-Za-z0-9_\-]+)/.exec(code);
-    var raw = m ? m[1] : String(code || '').trim();
+    var str = String(code || '').trim();
+    var mk = /#k=([A-Za-z0-9_\-]+)/.exec(str);
+    if (mk) {
+      var pk;
+      try { pk = U.b64urlDecode(mk[1]); } catch (e) { return false; }
+      if (!pk) return false;
+      settings.set({ pass: pk, learnedMethod: null, learnedFor: '' });
+      return true;
+    }
+    var m = /#setup=([A-Za-z0-9_\-]+)/.exec(str);
+    var raw = m ? m[1] : str;
     var o;
     try { o = JSON.parse(U.b64urlDecode(raw)); } catch (e) { return false; }
-    if (!o || typeof o.gasUrl !== 'string' || !/^https?:\/\//.test(o.gasUrl) || typeof o.pass !== 'string' || !o.pass) return false;
-    settings.set({ gasUrl: o.gasUrl.trim(), pass: o.pass, learnedMethod: null, learnedFor: '' });
+    if (!o || typeof o.pass !== 'string' || !o.pass) return false;
+    var patch = { pass: o.pass, learnedMethod: null, learnedFor: '' };
+    if (typeof o.gasUrl === 'string' && o.gasUrl) {
+      if (!/^https?:\/\//.test(o.gasUrl)) return false;
+      patch.gasUrl = o.gasUrl.trim();
+    } else patch.gasUrl = settings.DEFAULT_GAS_URL;   // gasUrl が無ければ既定値
+    settings.set(patch);
     return true;
+  }
+
+  // ------------------------------------------------------------ 隠しメニュー（研究者用。画面上部のタイトルを長押し）
+  function openAdmin() {
+    renderSettings();
+    $('admin').hidden = false;
+    $('admin-body').scrollTop = 0;
+  }
+  function showAdminQr(link) {
+    var box = $('admin-qr');
+    if (!box) return;
+    box.hidden = false;
+    box.innerHTML = '<div class="sub">iPhone のカメラで読むと、合言葉が設定されます。</div><div style="text-align:center;margin:8px 0"><canvas id="admin-qr-canvas" style="width:min(80vw,320px);height:auto;image-rendering:pixelated;border:1px solid var(--line);border-radius:8px;background:#fff"></canvas></div><div class="mono" id="admin-qr-link" style="word-break:break-all;font-size:12px">' + esc(link) + '</div>';
+    try { PTP.qr.draw($('admin-qr-canvas'), link, 8); } catch (e) { box.innerHTML = '<div class="banner err">QR を作れませんでした: ' + esc(e.message) + '</div>'; }
+  }
+  function closeAdmin() { $('admin').hidden = true; updatePill(); renderCurrent(true); }
+  function wireLongPress() {
+    var el = document.querySelector('#topbar .title'), timer = null, sx = 0, sy = 0;
+    function cancel() { if (timer) { clearTimeout(timer); timer = null; } }
+    el.addEventListener('pointerdown', function (e) {
+      cancel(); sx = e.clientX; sy = e.clientY;
+      timer = setTimeout(function () { timer = null; openAdmin(); }, 1000);
+    });
+    el.addEventListener('pointermove', function (e) { if (timer && Math.hypot(e.clientX - sx, e.clientY - sy) > 10) cancel(); });
+    ['pointerup', 'pointercancel', 'pointerleave'].forEach(function (n) { el.addEventListener(n, cancel); });
+    el.addEventListener('contextmenu', function (e) { e.preventDefault(); });
+  }
+
+  /** 合言葉が合っているか確かめる（違えば、ピルと案内に『合言葉が違います』を出す） */
+  function verifyPass() {
+    if (!settings.configured()) return;
+    api.call('ping', {}, { timeoutMs: 20000 }).then(function () {}, function (e) {
+      if (e.kind === 'auth') { sync.markAuthBlocked(e.message); updatePill(); renderCurrent(false); }
+    });
   }
 
   function testConnection(box) {
@@ -511,6 +559,7 @@
       }
       box.innerHTML = '<div class="banner ok"><b>' + msg + '</b><br>保存先: ' + esc(r.rootName || '') + (r.mock ? '（試験用の偽GAS）' : '') + '</div>';
     }, function (e) {
+      if (e.kind === 'auth') sync.markAuthBlocked(e.message);
       var hint = e.kind === 'auth' ? '合言葉が違います。' : e.message;
       box.innerHTML = '<div class="banner err"><b>接続できませんでした。</b><br>' + esc(hint) + '</div>';
     });
@@ -566,7 +615,7 @@
       '<li>研究者のPCで、PNG化と検査をします。</li></ol>';
     html += '<h3>アプリを閉じたとき</h3><div class="svg-card">' + steps + '</div>';
     html += '<p><b>iPhoneのSafariには、アプリを閉じたあとに送信を続ける仕組みがありません。</b>そのため、撮った写真はまず端末に保存し、次に開いたとき途中から自動で続けて送ります。上の「未送信 n」が0になるまで、できれば送信が終わるまでアプリを開いたままにしてください。</p>';
-    html += '<h3>困ったとき</h3><ul><li>「未送信」が減らない → 電波とWi-Fiを確かめ、送信状況タブの「今すぐ送信する」を押します。</li><li>「合言葉が違います」 → 設定で合言葉を入れ直します。</li><li>圏外でも撮影・ラベル付けは続けられます。つながると自動で送ります。</li><li>ホーム画面に追加（共有ボタン →「ホーム画面に追加」）すると、端末内の保存が消えにくくなります。</li></ul></div>';
+    html += '<h3>困ったとき</h3><ul><li>「未送信」が減らない → 電波とWi-Fiを確かめ、送信状況タブの「今すぐ送信する」を押します。</li><li>「合言葉が違います」 → 研究者に新しいリンクをもらい、開き直します。</li><li>圏外でも撮影・ラベル付けは続けられます。つながると自動で送ります。</li><li>ホーム画面に追加（共有ボタン →「ホーム画面に追加」）すると、端末内の保存が消えにくくなります。</li></ul></div>';
     v.innerHTML = html;
   }
 
@@ -812,7 +861,7 @@
     $('pill').addEventListener('click', function () { showTab('status'); });
 
     document.body.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-go],[data-open],[data-purpose],[data-back],#btn-start,#btn-camera,#btn-library,#btn-end,#btn-resend,#btn-save-conn,#btn-import,#btn-copylink,#btn-reset-method');
+      var t = e.target.closest('[data-go],[data-open],[data-purpose],[data-back],#btn-start,#btn-camera,#btn-library,#btn-end,#btn-resend,#btn-save-conn,#btn-import,#btn-copylink,#btn-reset-method,#admin-close');
       if (!t) return;
       if (t.dataset.go) { showTab(t.dataset.go); return; }
       if (t.dataset.back) { showTab(prevTab); return; }
@@ -837,17 +886,19 @@
           break;
         }
         case 'btn-import':
-          if (applySetup($('set-import').value)) { toast('設定を取り込みました'); renderSettings(); testConnection($('conn-result')); }
+          if (applySetup($('set-import').value)) { toast('設定しました'); renderSettings(); testConnection($('conn-result')); }
           else toast('設定リンクを読み取れませんでした', 3600);
           break;
         case 'btn-copylink': {
           var s = settings.get();
-          var link = location.origin + location.pathname + '#setup=' + U.b64urlEncode(JSON.stringify({ gasUrl: s.gasUrl, pass: s.pass }));
-          var done = function () { toast('設定リンクをコピーしました（合言葉入りなので取り扱い注意）', 4000); };
-          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { toast('コピーできませんでした'); });
+          var link = location.origin + location.pathname + (s.gasUrl === settings.DEFAULT_GAS_URL ? '#k=' + U.b64urlEncode(s.pass) : '#setup=' + U.b64urlEncode(JSON.stringify({ gasUrl: s.gasUrl, pass: s.pass })));
+          var done = function () { toast('合言葉入りリンクをコピーしました（取り扱い注意）', 4000); };
+          showAdminQr(link);
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(link).then(done, function () { toast('コピーできませんでした。下のリンクを長押ししてコピーしてください', 4000); });
           else toast('コピーに対応していません');
           break;
         }
+        case 'admin-close': closeAdmin(); break;
         case 'btn-reset-method': settings.set({ learnedMethod: null, learnedFor: '' }); renderSettings(); toast('自動に戻しました'); break;
       }
     });
@@ -918,7 +969,7 @@
       tick = setTimeout(function () { tick = null; if (currentTab === 'status' || currentTab === 'list') renderCurrent(false); }, 250);
     }
     PTP.on('sync', onSync);
-    PTP.on('photos', function () { updatePill(); if (currentTab !== 'settings' && currentTab !== 'how') renderCurrent(false); });
+    PTP.on('photos', function () { updatePill(); if (currentTab !== 'how') renderCurrent(false); });
     PTP.on('sessions', function () { if (currentTab === 'capture') renderCurrent(false); });
     window.addEventListener('online', updatePill);
     window.addEventListener('offline', updatePill);
@@ -926,13 +977,15 @@
 
   function handleSetupHash() {
     var h = location.hash || '';
-    if (h.indexOf('#setup=') !== 0) return false;
+    if (h.indexOf('#setup=') !== 0 && h.indexOf('#k=') !== 0) return false;
     var ok = applySetup(h);
     try { history.replaceState(null, '', location.pathname + location.search); } catch (e) { /* 無視 */ }
-    if (ok) toast('設定を取り込みました。接続を確かめます', 3600);
+    if (ok) toast('設定しました', 3600);
     else toast('設定リンクを読み取れませんでした', 4000);
     return ok;
   }
+
+  window.addEventListener('hashchange', function () { if (handleSetupHash()) { updatePill(); sync.kick(true); renderCurrent(true); verifyPass(); } });
 
   function registerSW() {
     if (!('serviceWorker' in navigator)) return;
@@ -943,6 +996,7 @@
 
   async function boot() {
     wire();
+    wireLongPress();
     handleSetupHash();
     try { await store.init(); } catch (e) {
       $('view-capture').innerHTML = '<div class="banner err"><b>この端末の保存領域（IndexedDB）を開けません。</b><br>プライベートブラウズを使っている場合は通常のタブで開いてください。<br>' + esc(e && e.message || e) + '</div>';
@@ -954,9 +1008,7 @@
     showTab('capture');
     updatePill();
     sync.kick(true);
-    if (settings.configured()) api.call('ping', {}, { timeoutMs: 20000 }).then(function () {}, function (e) {
-      if (e.kind === 'auth') updatePill();
-    });
+    verifyPass();
     PTP.ready = true;
     PTP.emit('ready', {});
   }
