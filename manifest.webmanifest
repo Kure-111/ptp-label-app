@@ -1,0 +1,17 @@
+{
+  "name": "PTP撮影・ラベル付け",
+  "short_name": "PTP撮影",
+  "description": "PTP包装の薬剤を撮影し、枠と薬剤名をつけて研究者のドライブへ送る",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f2f2f7",
+  "theme_color": "#f2f2f7",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

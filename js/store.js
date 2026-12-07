@@ -1,0 +1,150 @@
+/* 端末内の保存（IndexedDB）と設定（localStorage）。window.PTP.store / PTP.settings */
+(function () {
+  'use strict';
+  var PTP = (window.PTP = window.PTP || {});
+  var U = PTP.util;
+
+  // ------------------------------------------------------------ 設定
+  var SKEY = 'ptp.settings.v1';
+  var defaults = {
+    gasUrl: '', pass: '', photographer: '', autoDelete: true,
+    method: 'auto',          // auto | B | A
+    learnedMethod: null,     // auto のとき、この GAS では A が必要と分かった場合に 'A'
+    learnedFor: '',          // learnedMethod を学んだ GAS URL
+    bOkFor: '',              // 直接 PUT が一度でも通った GAS URL（通信断を CORS と取り違えないため）
+    deviceId: '', activeSession: null, recent: [], lastForm: 'フル', lastSide: '表'
+  };
+  var cache = null;
+  function load() {
+    var o = {};
+    try { o = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { o = {}; }
+    cache = Object.assign({}, defaults, o);
+    if (!cache.deviceId) {
+      cache.deviceId = U.randHex(4);
+      persist();
+    }
+    return cache;
+  }
+  function persist() {
+    try { localStorage.setItem(SKEY, JSON.stringify(cache)); } catch (e) { /* 容量・プライベートモード */ }
+  }
+  var settings = {
+    get: function () { return cache || load(); },
+    set: function (patch) {
+      var s = settings.get();
+      Object.assign(s, patch);
+      persist();
+      PTP.emit('settings', s);
+      return s;
+    },
+    configured: function () {
+      var s = settings.get();
+      return !!(s.gasUrl && s.pass);
+    },
+    /** 送信に使う方式。A/B 固定か、自動（学習済みならそれ）。 */
+    effectiveMethod: function () {
+      var s = settings.get();
+      if (s.method === 'A' || s.method === 'B') return s.method;
+      if (s.learnedMethod && s.learnedFor === s.gasUrl) return s.learnedMethod;
+      return 'B';
+    },
+    /** 1 日ごとの連番（端末内）。写真ID の連番に使う */
+    nextSeq: function (dayKey) {
+      var k = 'ptp.seq.' + dayKey;
+      var n = 0;
+      try { n = parseInt(localStorage.getItem(k) || '0', 10) || 0; } catch (e) { n = 0; }
+      n += 1;
+      try { localStorage.setItem(k, String(n)); } catch (e) { /* 無視 */ }
+      return n;
+    }
+  };
+
+  // ------------------------------------------------------------ IndexedDB
+  var DB_NAME = 'ptp-capture';
+  var dbp = null;
+  function open() {
+    if (dbp) return dbp;
+    dbp = new Promise(function (resolve, reject) {
+      var req = indexedDB.open(DB_NAME, 1);
+      req.onupgradeneeded = function () {
+        var db = req.result;
+        db.createObjectStore('photos', { keyPath: 'photoId' });   // 撮影ごとのメタ（小さい）
+        db.createObjectStore('blobs', { keyPath: 'photoId' });    // JPEG 原本
+        db.createObjectStore('views', { keyPath: 'photoId' });    // ラベル付け用の縮小画像
+        db.createObjectStore('sessions', { keyPath: 'key' });
+      };
+      req.onsuccess = function () { resolve(req.result); };
+      req.onerror = function () { reject(req.error); };
+    });
+    return dbp;
+  }
+  function tx(store, mode, fn) {
+    return open().then(function (db) {
+      return new Promise(function (resolve, reject) {
+        var t = db.transaction(store, mode);
+        var res;
+        var r = fn(t.objectStore(store));
+        if (r && 'onsuccess' in r) r.onsuccess = function () { res = r.result; };
+        t.oncomplete = function () { resolve(res); };
+        t.onerror = function () { reject(t.error); };
+        t.onabort = function () { reject(t.error || new Error('abort')); };
+      });
+    });
+  }
+
+  // メモリ上のメタ一覧（画面表示を速くする）
+  var photos = new Map();
+  var sessions = new Map();
+  var ready = false;
+
+  var store = {
+    init: function () {
+      return open().then(function () {
+        return Promise.all([tx('photos', 'readonly', function (s) { return s.getAll(); }),
+                            tx('sessions', 'readonly', function (s) { return s.getAll(); })]);
+      }).then(function (r) {
+        r[0].forEach(function (p) { photos.set(p.photoId, p); });
+        r[1].forEach(function (s) { sessions.set(s.key, s); });
+        ready = true;
+      });
+    },
+    photos: function () { return Array.from(photos.values()).sort(function (a, b) { return b.createdAt - a.createdAt; }); },
+    photo: function (id) { return photos.get(id) || null; },
+    sessions: function () { return Array.from(sessions.values()).sort(function (a, b) { return b.startedMs - a.startedMs; }); },
+    session: function (key) { return sessions.get(key) || null; },
+
+    savePhoto: function (p) {
+      photos.set(p.photoId, p);
+      return tx('photos', 'readwrite', function (s) { return s.put(p); }).then(function () {
+        PTP.emit('photos', { photoId: p.photoId });
+        return p;
+      });
+    },
+    saveSession: function (s) {
+      sessions.set(s.key, s);
+      return tx('sessions', 'readwrite', function (st) { return st.put(s); }).then(function () {
+        PTP.emit('sessions', { key: s.key });
+        return s;
+      });
+    },
+    putBlob: function (photoId, blob) {
+      return tx('blobs', 'readwrite', function (s) { return s.put({ photoId: photoId, blob: blob }); });
+    },
+    getBlob: function (photoId) {
+      return tx('blobs', 'readonly', function (s) { return s.get(photoId); }).then(function (r) { return r ? r.blob : null; });
+    },
+    deleteBlob: function (photoId) {
+      return tx('blobs', 'readwrite', function (s) { return s.delete(photoId); });
+    },
+    putView: function (photoId, blob) {
+      return tx('views', 'readwrite', function (s) { return s.put({ photoId: photoId, blob: blob }); });
+    },
+    getView: function (photoId) {
+      return tx('views', 'readonly', function (s) { return s.get(photoId); }).then(function (r) { return r ? r.blob : null; });
+    }
+  };
+
+  PTP.settings = settings;
+  PTP.store = store;
+  settings.get();
+})();

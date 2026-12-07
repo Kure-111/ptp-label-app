@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#f2f2f7" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#000000" media="(prefers-color-scheme: dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="PTP撮影">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="stylesheet" href="app.css">
+<title>PTP撮影</title>
+</head>
+<body>
+<div id="app">
+  <header id="topbar">
+    <div class="title"><span id="title-text">撮影</span></div>
+    <button id="pill" class="pill pill-idle" type="button" aria-live="polite">
+      <span class="dot"></span><span id="pill-text">未接続</span>
+    </button>
+    <button id="btn-help" class="icon-btn" type="button" aria-label="仕組み">?</button>
+  </header>
+
+  <main id="main">
+    <section id="view-capture" class="view" data-title="撮影"></section>
+    <section id="view-list" class="view" data-title="一覧" hidden></section>
+    <section id="view-status" class="view" data-title="送信状況" hidden></section>
+    <section id="view-settings" class="view" data-title="設定" hidden></section>
+    <section id="view-how" class="view" data-title="仕組み" hidden></section>
+  </main>
+
+  <nav id="tabbar">
+    <button class="tab active" data-tab="capture" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l1.5-2h7L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.6"/></svg>
+      <span>撮影</span>
+    </button>
+    <button class="tab" data-tab="list" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>
+      <span>一覧</span>
+    </button>
+    <button class="tab" data-tab="status" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V5M7.5 9.5L12 5l4.5 4.5"/><path d="M5 15v3a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-3"/></svg>
+      <span>送信状況</span>
+      <i id="tab-badge" class="badge" hidden></i>
+    </button>
+    <button class="tab" data-tab="settings" type="button">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 3v2.5M12 18.5V21M3 12h2.5M18.5 12H21M5.6 5.6l1.8 1.8M16.6 16.6l1.8 1.8M5.6 18.4l1.8-1.8M16.6 7.4l1.8-1.8"/></svg>
+      <span>設定</span>
+    </button>
+  </nav>
+</div>
+
+<!-- ラベル付け画面 -->
+<div id="labeler" class="overlay" hidden>
+  <div class="lb-top">
+    <button id="lb-back" class="btn-text" type="button">‹ 戻る</button>
+    <div class="lb-title" id="lb-title">ラベル付け</div>
+    <button id="lb-save-top" class="btn-text strong" type="button">保存</button>
+  </div>
+  <div class="lb-stage" id="lb-stage">
+    <canvas id="lb-canvas"></canvas>
+    <div id="lb-busy" class="lb-busy" hidden><span class="spinner"></span><span id="lb-busy-text">枠を探しています…</span></div>
+    <div class="lb-tools">
+      <button id="lb-fit" class="tool" type="button" aria-label="全体表示">全体</button>
+      <button id="lb-zoomin" class="tool" type="button" aria-label="拡大">＋</button>
+      <button id="lb-zoomout" class="tool" type="button" aria-label="縮小">－</button>
+      <button id="lb-draw" class="tool" type="button" aria-pressed="false">枠を描く</button>
+    </div>
+  </div>
+  <div class="lb-panel" id="lb-panel"></div>
+  <div class="lb-foot">
+    <label class="check"><input type="checkbox" id="lb-privacy"><span>患者情報・個人名が写っていない</span></label>
+    <button id="lb-save" class="btn primary" type="button">保存して次へ</button>
+  </div>
+</div>
+
+<!-- 薬剤名の検索シート -->
+<div id="sheet" class="overlay sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-head">
+      <input id="sheet-q" type="search" inputmode="search" enterkeyhint="search" placeholder="薬剤名を検索（かな・カナ・半角全角どれでも）" autocomplete="off" autocapitalize="off" spellcheck="false">
+      <button id="sheet-close" class="btn-text" type="button">閉じる</button>
+    </div>
+    <div id="sheet-list" class="sheet-list"></div>
+  </div>
+</div>
+
+<!-- 確認ダイアログ・トースト -->
+<div id="dialog" class="overlay dialog" hidden>
+  <div class="dialog-card" role="dialog" aria-modal="true">
+    <div id="dialog-msg" class="dialog-msg"></div>
+    <div class="dialog-btns">
+      <button id="dialog-cancel" class="btn" type="button">やめる</button>
+      <button id="dialog-ok" class="btn primary" type="button">OK</button>
+    </div>
+  </div>
+</div>
+<div id="toast" class="toast" hidden></div>
+<div id="busy" class="overlay busy" hidden><div class="busy-card"><span class="spinner"></span><span id="busy-text">保存中…</span></div></div>
+
+<input id="file-camera" class="vh" type="file" accept="image/*" capture="environment" tabindex="-1" aria-hidden="true">
+<input id="file-library" class="vh" type="file" accept="image/*" multiple tabindex="-1" aria-hidden="true">
+
+<script src="js/util.js"></script>
+<script src="js/exif.js"></script>
+<script src="js/store.js"></script>
+<script src="js/api.js"></script>
+<script src="js/sync.js"></script>
+<script src="js/labeler.js"></script>
+<script src="detect.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

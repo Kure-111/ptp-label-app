@@ -1,0 +1,3002 @@
+[
+ {
+  "priority": 1,
+  "label": "メインテート錠2.5mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 2,
+  "label": "アルダクトンＡ錠25mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 3,
+  "label": "ウルソ錠100mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 4,
+  "label": "エソメプラゾールカプセル２０mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 5,
+  "label": "エンレスト錠100mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 6,
+  "label": "エンレスト錠２００ｍｇ",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 7,
+  "label": "カロナール錠５００mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 8,
+  "label": "キャブピリン配合錠",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 9,
+  "label": "クエン酸第一鉄Na錠50mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 10,
+  "label": "ジャディアンス錠10mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 11,
+  "label": "ジャヌビア錠50mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 12,
+  "label": "センノシド錠12mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 13,
+  "label": "タケキャブ錠10mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 14,
+  "label": "タケキャブ錠２０ｍｇ",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 15,
+  "label": "タリージェOD錠5mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 16,
+  "label": "ダイアート錠30mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 17,
+  "label": "デエビゴ錠５ｍｇ",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 18,
+  "label": "トラゼンタ錠5mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 19,
+  "label": "ノルバスクOD錠5mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 20,
+  "label": "バイアスピリン錠100mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 21,
+  "label": "バクトラミン配合錠",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 22,
+  "label": "パルモディアXR錠0.2mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 23,
+  "label": "フェブリク錠10mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 24,
+  "label": "フォシーガ錠10mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 25,
+  "label": "フロセミド錠２０ｍｇ",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 26,
+  "label": "プレドニン錠 ５mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 27,
+  "label": "プロマックD錠75mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 28,
+  "label": "ベオーバ錠50mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 29,
+  "label": "ミヤＢＭ錠",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 30,
+  "label": "ムコダイン錠500mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 31,
+  "label": "メチコバール錠500μg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 32,
+  "label": "メトクロプラミド錠5mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 33,
+  "label": "メトグルコ錠250mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 34,
+  "label": "ランソプラゾールOD錠15mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 35,
+  "label": "リクシアナＯＤ錠30mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 36,
+  "label": "レバミピド錠100mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 37,
+  "label": "レボチロキシンNa錠50μｇ",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 38,
+  "label": "レボフロキサシン錠500mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 39,
+  "label": "ロスバスタチン錠２．５ｍｇ「ＤＳＥＰ」",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 40,
+  "label": "酸化マグネシウム錠330mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 41,
+  "label": "ﾛｷｿﾌﾟﾛﾌｪﾝﾅﾄﾘｳﾑ錠60mg",
+  "cohort": "existing_41"
+ },
+ {
+  "priority": 42,
+  "label": "マグミット錠330mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 43,
+  "label": "酸化マグネシウム錠330mg「ケンエー」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 44,
+  "label": "アムロジピンOD錠5mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 45,
+  "label": "クレストールOD錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 46,
+  "label": "ネキシウムカプセル20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 47,
+  "label": "アムロジピンOD錠5mg「VTRS」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 48,
+  "label": "ワイパックス錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 49,
+  "label": "トラムセット配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 50,
+  "label": "ガスモチン錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 51,
+  "label": "ランソプラゾールOD錠15mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 52,
+  "label": "ノルバスクOD錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 53,
+  "label": "ビオフェルミン錠剤",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 54,
+  "label": "アセトアミノフェン錠200mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 55,
+  "label": "パリエット錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 56,
+  "label": "アルファカルシドール錠0.5μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 57,
+  "label": "ランソプラゾールOD錠15mg「武田テバ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 58,
+  "label": "チラーヂンS錠50μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 59,
+  "label": "リピトール錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 60,
+  "label": "ビラノアOD錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 61,
+  "label": "ムコスタ錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 62,
+  "label": "ロキソニン錠60mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 63,
+  "label": "デエビゴ錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 64,
+  "label": "アダラートCR錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 65,
+  "label": "ベタニス錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 66,
+  "label": "ゾビラックス錠200mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 67,
+  "label": "フォリアミン錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 68,
+  "label": "アンブロキソール塩酸塩錠15mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 69,
+  "label": "プレドニゾロン錠1mg（旭化成）",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 70,
+  "label": "ワーファリン錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 71,
+  "label": "ルパフィン錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 72,
+  "label": "ガスターD錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 73,
+  "label": "アーチスト錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 74,
+  "label": "アミティーザカプセル24μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 75,
+  "label": "サムスカOD錠7.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 76,
+  "label": "メインテート錠0.625mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 77,
+  "label": "コートリル錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 78,
+  "label": "プレドニゾロン錠2.5mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 79,
+  "label": "レボチロキシンNa錠25μg「サンド」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 80,
+  "label": "グーフィス錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 81,
+  "label": "ノベルジン錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 82,
+  "label": "アロプリノール錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 83,
+  "label": "トラマールOD錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 84,
+  "label": "カンデサルタン錠4mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 85,
+  "label": "クレストールOD錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 86,
+  "label": "ブロチゾラムOD錠0.25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 87,
+  "label": "フェブキソスタット錠20mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 88,
+  "label": "マイスリー錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 89,
+  "label": "クロピドグレル錠75mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 90,
+  "label": "フェブキソスタット錠10mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 91,
+  "label": "チラーヂンS錠25μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 92,
+  "label": "アレグラ錠60mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 93,
+  "label": "ゼチーア錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 94,
+  "label": "リオナ錠250mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 95,
+  "label": "スインプロイク錠0.2mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 96,
+  "label": "カロナール錠200",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 97,
+  "label": "リマプロストアルファデクス錠5μg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 98,
+  "label": "リバロOD錠2mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 99,
+  "label": "ユリーフOD錠4mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 100,
+  "label": "メコバラミン錠500「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 101,
+  "label": "オルメサルタンOD錠20mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 102,
+  "label": "エリキュース錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 103,
+  "label": "リンゼス錠0.25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 104,
+  "label": "ロペラミド塩酸塩カプセル1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 105,
+  "label": "酸化マグネシウム錠250mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 106,
+  "label": "デノタスチュアブル配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 107,
+  "label": "ノイロトロピン錠4単位",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 108,
+  "label": "ヨーデルS糖衣錠80mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 109,
+  "label": "プレガバリンOD錠75mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 110,
+  "label": "エクア錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 111,
+  "label": "テネリアOD錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 112,
+  "label": "メジコン錠15mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 113,
+  "label": "ナウゼリンOD錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 114,
+  "label": "フロセミド錠40mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 115,
+  "label": "エフィエント錠3.75mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 116,
+  "label": "リクシアナOD錠60mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 117,
+  "label": "エルデカルシトールカプセル0.75μg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 118,
+  "label": "アゾセミド錠30mg「JG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 119,
+  "label": "フォシーガ錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 121,
+  "label": "セレコックス錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 122,
+  "label": "エリキュース錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 123,
+  "label": "ベルソムラ錠15mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 124,
+  "label": "クラリスロマイシン錠200mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 125,
+  "label": "シロドシンOD錠4mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 126,
+  "label": "デザレックス錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 127,
+  "label": "オルメテックOD錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 128,
+  "label": "ワーファリン錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 129,
+  "label": "アルファカルシドール錠0.25μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 130,
+  "label": "クロピドグレル錠75mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 131,
+  "label": "セレコキシブ錠100mg「三笠」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 132,
+  "label": "アジルバ錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 134,
+  "label": "クロピドグレル錠75mg「SANIK」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 135,
+  "label": "プレガバリンOD錠25mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 136,
+  "label": "ウルソデオキシコール酸錠100mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 137,
+  "label": "アスパラK錠300mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 138,
+  "label": "ロスーゼット配合錠LD",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 139,
+  "label": "ビラノア錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 140,
+  "label": "エゼロス配合錠HD「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 141,
+  "label": "デュロキセチンカプセル20mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 142,
+  "label": "イグザレルトOD錠15mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 143,
+  "label": "アーチスト錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 144,
+  "label": "ワソラン錠40mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 145,
+  "label": "ルネスタ錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 146,
+  "label": "ビソプロロールフマル酸塩錠2.5mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 147,
+  "label": "ビソプロロールフマル酸塩錠2.5mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 148,
+  "label": "アテレック錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 149,
+  "label": "ベネット錠75mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 150,
+  "label": "ロスバスタチン錠5mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 151,
+  "label": "ロスバスタチン錠2.5mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 152,
+  "label": "ロスバスタチンOD錠2.5mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 153,
+  "label": "スピロノラクトン錠25mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 154,
+  "label": "メトトレキサート錠2mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 155,
+  "label": "シロスタゾールOD錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 156,
+  "label": "アムロジピンOD錠2.5mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 157,
+  "label": "ビオスリー配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 158,
+  "label": "オパルモン錠5μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 159,
+  "label": "エルデカルシトールカプセル0.75μg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 160,
+  "label": "プラバスタチンNa錠5mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 161,
+  "label": "ロキソプロフェンNa錠60mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 162,
+  "label": "エクメット配合錠HD",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 163,
+  "label": "ロキソプロフェンNa錠60mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 164,
+  "label": "カロナール錠300",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 165,
+  "label": "メトグルコ錠500mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 166,
+  "label": "クレストール錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 167,
+  "label": "リバロ錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 168,
+  "label": "リクシアナOD錠15mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 169,
+  "label": "トコフェロールニコチン酸エステルカプセル200mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 170,
+  "label": "レボカルニチンFF錠250mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 171,
+  "label": "エソメプラゾールカプセル20mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 172,
+  "label": "アムロジピン錠5mg「VTRS」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 173,
+  "label": "ミノドロン酸錠50mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 174,
+  "label": "ビソプロロールフマル酸塩錠2.5mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 175,
+  "label": "タリージェOD錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 176,
+  "label": "フェブキソスタット錠10mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 177,
+  "label": "ダーブロック錠4mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 178,
+  "label": "コニール錠4mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 179,
+  "label": "エソメプラゾールカプセル10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 180,
+  "label": "アレジオン錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 181,
+  "label": "メコバラミン錠500μg「SW」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 182,
+  "label": "ダーブロック錠2mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 183,
+  "label": "カルベジロール錠10mg「Me」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 184,
+  "label": "ネキシウムカプセル10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 185,
+  "label": "ダイアート錠60mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 186,
+  "label": "アレロックOD錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 187,
+  "label": "アムロジピンOD錠2.5mg「VTRS」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 188,
+  "label": "ミカルディス錠40mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 189,
+  "label": "テルミサルタン錠40mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 190,
+  "label": "フェロミア錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 191,
+  "label": "ハルナールD錠0.2mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 192,
+  "label": "アムロジピンOD錠2.5mg「アメル」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 193,
+  "label": "ジルムロ配合錠HD「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 194,
+  "label": "トラネキサム酸カプセル250mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 196,
+  "label": "アムロジピンOD錠5mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 197,
+  "label": "プラバスタチンNa錠10mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 198,
+  "label": "トルバプタンOD錠7.5mg「オーツカ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 199,
+  "label": "ウブレチド錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 200,
+  "label": "ジャディアンス錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 201,
+  "label": "レミッチOD錠2.5μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 202,
+  "label": "フェブキソスタット錠20mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 203,
+  "label": "ビオスリー配合OD錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 204,
+  "label": "エソメプラゾールカプセル10mg「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 205,
+  "label": "メルカゾール錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 206,
+  "label": "ニフェジピンCR錠20mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 207,
+  "label": "アムロジピンOD錠5mg「明治」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 208,
+  "label": "ヒドロキシクロロキン硫酸塩錠200mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 209,
+  "label": "25mgアリナミンF糖衣錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 210,
+  "label": "レザルタス配合錠HD",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 211,
+  "label": "ニフェジピンCR錠20mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 212,
+  "label": "タリオン錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 213,
+  "label": "セルセプトカプセル250mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 214,
+  "label": "トルバプタンOD錠15mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 215,
+  "label": "キプレス錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 216,
+  "label": "フェノフィブラート錠80mg「武田テバ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 217,
+  "label": "ナフトピジルOD錠75mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 218,
+  "label": "ナトリックス錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 219,
+  "label": "レバミピド錠100mg「Me」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 220,
+  "label": "リピトール錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 221,
+  "label": "ラベプラゾールナトリウム錠10mg「ケミファ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 222,
+  "label": "プラバスタチンNa錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 223,
+  "label": "フロセミド錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 224,
+  "label": "フルイトラン錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 225,
+  "label": "ネオドパストン配合錠L100",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 226,
+  "label": "グラクティブ錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 227,
+  "label": "カルベジロール錠10mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 228,
+  "label": "リバーロキサバンOD錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 229,
+  "label": "デュタステリドカプセル0.5mgAV「杏林」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 230,
+  "label": "グリチロン配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 231,
+  "label": "レバミピド錠100mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 232,
+  "label": "モンテルカストOD錠10mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 233,
+  "label": "モンテルカスト錠10mg「KM」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 234,
+  "label": "ミノマイシンカプセル100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 235,
+  "label": "プレガバリンOD錠25mg「VTRS」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 236,
+  "label": "シルニジピン錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 237,
+  "label": "ウルソデオキシコール酸錠100mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 238,
+  "label": "アトルバスタチン錠10mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 239,
+  "label": "マグミット錠250mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 240,
+  "label": "ザイザル錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 241,
+  "label": "カナグルOD錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 242,
+  "label": "ランドセン錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 243,
+  "label": "ポラプレジンクOD錠75mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 244,
+  "label": "パルモディア錠0.1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 245,
+  "label": "アルファカルシドール錠1.0μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 246,
+  "label": "イミダプリル塩酸塩錠2.5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 247,
+  "label": "ザクラス配合錠HD",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 248,
+  "label": "アンブロキソール塩酸塩錠15mg「クニヒロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 249,
+  "label": "アムロジピン錠10mg「クニヒロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 251,
+  "label": "タケルダ配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 252,
+  "label": "アーチスト錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 253,
+  "label": "アンブロキソール塩酸塩徐放OD錠45mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 254,
+  "label": "エラスチーム錠1800",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 255,
+  "label": "ホスレノールOD錠500mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 256,
+  "label": "カルバゾクロムスルホン酸Na錠30mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 257,
+  "label": "メトホルミン塩酸塩錠500mgMT「明治」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 258,
+  "label": "デベルザ錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 259,
+  "label": "タリージェ錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 260,
+  "label": "セララ錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 261,
+  "label": "レスリン錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 262,
+  "label": "ミオナール錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 263,
+  "label": "チアプリド錠25mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 264,
+  "label": "センノシド錠12mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 265,
+  "label": "セルニルトン錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 266,
+  "label": "イグザレルト錠15mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 267,
+  "label": "ユベラNソフトカプセル200mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 268,
+  "label": "ミカムロ配合錠AP",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 269,
+  "label": "ベタメタゾン錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 270,
+  "label": "フェキソフェナジン塩酸塩錠60mg「SANIK」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 271,
+  "label": "ナイキサン錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 272,
+  "label": "スルピリド錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 273,
+  "label": "カルボシステイン錠500mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 274,
+  "label": "オルメサルタンOD錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 275,
+  "label": "アボルブカプセル0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 276,
+  "label": "アトルバスタチン錠10mg「Me」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 277,
+  "label": "ヘルベッサーRカプセル100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 278,
+  "label": "ブロチゾラム錠0.25mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 279,
+  "label": "ピタバスタチンCa・OD錠2mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 280,
+  "label": "カルベジロール錠2.5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 281,
+  "label": "アトルバスタチン錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 282,
+  "label": "アジルサルタン錠20mg「武田テバ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 283,
+  "label": "アジルサルタン錠20mg「TCK」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 284,
+  "label": "アザルフィジンEN錠500mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 285,
+  "label": "沈降炭酸カルシウム錠500mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 286,
+  "label": "ミルタザピン錠15mg「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 287,
+  "label": "ペランパネル錠2mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 288,
+  "label": "ビソプロロールフマル酸塩錠0.625mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 289,
+  "label": "ディオバン錠40mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 290,
+  "label": "ツイミーグ錠500mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 291,
+  "label": "レボフロキサシン錠500mg「クニヒロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 292,
+  "label": "エチゾラム錠0.5mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 293,
+  "label": "ロキソプロフェン錠60mg「EMEC」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 294,
+  "label": "ラメルテオン錠8mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 295,
+  "label": "プレガバリンOD錠75mg「VTRS」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 296,
+  "label": "エスゾピクロン錠1mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 297,
+  "label": "ファモチジンOD錠20mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 298,
+  "label": "バゼドキシフェン錠20mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 299,
+  "label": "テネリア錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 300,
+  "label": "クエチアピン錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 301,
+  "label": "カルブロック錠16mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 302,
+  "label": "オルメサルタンOD錠20mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 303,
+  "label": "アマリール錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 304,
+  "label": "リマプロストアルファデクス錠5μg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 305,
+  "label": "レトロゾール錠2.5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 306,
+  "label": "トリアゾラム錠0.125mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 307,
+  "label": "テルビナフィン錠125mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 308,
+  "label": "カムシア配合錠HD「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 309,
+  "label": "アムロジピンOD錠2.5mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 310,
+  "label": "リベルサス錠14mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 311,
+  "label": "メリスロン錠6mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 312,
+  "label": "メトホルミン塩酸塩錠250mgMT「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 313,
+  "label": "ナフトピジルOD錠75mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 314,
+  "label": "トラネキサム酸錠500mg「YD」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 315,
+  "label": "スーグラ錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 316,
+  "label": "アトルバスタチン錠10mg「サンド」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 317,
+  "label": "アジルバ錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 318,
+  "label": "ファモチジンD錠20mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 319,
+  "label": "ビソプロロールフマル酸塩錠0.625mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 320,
+  "label": "シクロスポリンカプセル50mg「TC」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 321,
+  "label": "スージャヌ配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 322,
+  "label": "カルナクリン錠50単位",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 323,
+  "label": "ロゼレム錠8mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 324,
+  "label": "ユリス錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 325,
+  "label": "マグミット錠500mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 326,
+  "label": "オルメサルタンOD錠10mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 327,
+  "label": "リシノプリル錠5mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 330,
+  "label": "レンドルミンD錠0.25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 331,
+  "label": "プラビックス錠75mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 332,
+  "label": "ニューロタン錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 334,
+  "label": "デパス錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 335,
+  "label": "ディオバン錠80mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 336,
+  "label": "テラムロ配合錠AP「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 337,
+  "label": "フェソテロジンフマル酸塩錠8mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 338,
+  "label": "アムロジピンOD錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 339,
+  "label": "ロキソプロフェンNa錠60mg「武田テバ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 340,
+  "label": "ベラプロストNa錠20μg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 341,
+  "label": "ノクサフィル錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 342,
+  "label": "トラディアンス配合錠AP",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 343,
+  "label": "イブプロフェン錠100mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 344,
+  "label": "デカドロン錠4mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 345,
+  "label": "ミカトリオ配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 346,
+  "label": "ケアラム錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 347,
+  "label": "イルアミクス配合錠HD「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 348,
+  "label": "アムロジンOD錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 349,
+  "label": "アムロジピン錠5mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 350,
+  "label": "ドンペリドン錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 351,
+  "label": "ラスビック錠75mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 352,
+  "label": "プログラフカプセル1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 353,
+  "label": "センノシド錠12mg「YD」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 354,
+  "label": "ブロチゾラムOD錠0.25mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 355,
+  "label": "フェキソフェナジン塩酸塩錠60mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 356,
+  "label": "ネシーナ錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 357,
+  "label": "ニフェジピンCR錠20mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 358,
+  "label": "トビエース錠4mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 359,
+  "label": "テルミサルタン錠40mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 360,
+  "label": "タムスロシン塩酸塩OD錠0.2mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 361,
+  "label": "レキソタン錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 362,
+  "label": "カルボシステイン錠500mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 364,
+  "label": "ラシックス錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 365,
+  "label": "ベラパミル塩酸塩錠40mg「タイヨー」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 366,
+  "label": "ブスコパン錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 367,
+  "label": "ドパコール配合錠L50",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 368,
+  "label": "デエビゴ錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 369,
+  "label": "ジフルカンカプセル100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 371,
+  "label": "アトルバスタチン錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 372,
+  "label": "ワントラム錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 373,
+  "label": "バラシクロビル錠500mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 374,
+  "label": "ドパコール配合錠L100",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 375,
+  "label": "トリアゾラム錠0.25mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 376,
+  "label": "トラベルミン配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 377,
+  "label": "チラーヂンS錠75μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 378,
+  "label": "エチゾラム錠0.5mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 380,
+  "label": "酸化マグネシウム錠250mg「ケンエー」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 381,
+  "label": "ロスバスタチン錠2.5mg「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 382,
+  "label": "ロスバスタチン錠2.5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 383,
+  "label": "モサプリドクエン酸塩錠5mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 384,
+  "label": "ボルタレン錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 385,
+  "label": "ベポタスチンベシル酸塩錠10mg「タナベ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 386,
+  "label": "ベザフィブラートSR錠200mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 387,
+  "label": "フオイパン錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 388,
+  "label": "ビソプロロールフマル酸塩錠5mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 389,
+  "label": "トリクロルメチアジド錠1mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 390,
+  "label": "クロチアゼパム錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 391,
+  "label": "カルタンOD錠500mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 392,
+  "label": "オロパタジン塩酸塩OD錠5mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 393,
+  "label": "イグザレルト錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 394,
+  "label": "アンブロキソール塩酸塩錠15mg「タイヨー」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 395,
+  "label": "アムロジピン錠5mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 396,
+  "label": "アミティーザカプセル12μg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 397,
+  "label": "アクトネル錠17.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 398,
+  "label": "ミカルディス錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 399,
+  "label": "ルセフィ錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 400,
+  "label": "ラロキシフェン塩酸塩錠60mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 401,
+  "label": "レキソタン錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 402,
+  "label": "ピタバスタチンカルシウムOD錠2mg「KOG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 403,
+  "label": "タケプロンOD錠15",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 404,
+  "label": "シロスタゾールOD錠100mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 405,
+  "label": "ガスコン錠40mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 406,
+  "label": "カルデナリン錠2mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 407,
+  "label": "エルデカルシトールカプセル0.75μg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 408,
+  "label": "アトルバスタチン錠10mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 409,
+  "label": "酸化マグネシウム錠330mg「モチダ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 410,
+  "label": "リボトリール錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 411,
+  "label": "ラベプラゾールNa塩錠10mg「オーハラ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 412,
+  "label": "ロフラゼプ酸エチル錠1mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 413,
+  "label": "フロセミド錠20mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 414,
+  "label": "ビビアント錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 415,
+  "label": "バラクルード錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 416,
+  "label": "ノイロビタン配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 417,
+  "label": "ドンペリドン錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 418,
+  "label": "トコフェロールニコチン酸エステルカプセル100mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 419,
+  "label": "テプレノンカプセル50mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 420,
+  "label": "セファドール錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 421,
+  "label": "ピルシカイニド塩酸塩カプセル25mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 422,
+  "label": "エルデカルシトールカプセル0.5μg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 423,
+  "label": "ウリアデック錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 424,
+  "label": "アムロジピン錠2.5mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 425,
+  "label": "アムロジピンOD錠5mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 426,
+  "label": "アムロジピンOD錠2.5mg「明治」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 427,
+  "label": "レパグリニド錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 428,
+  "label": "リパクレオンカプセル150mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 429,
+  "label": "プレドニゾロン錠「タケダ」5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 430,
+  "label": "ファモチジンOD錠10mg「TBP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 431,
+  "label": "ニフェジピンL錠20mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 432,
+  "label": "テルミサルタン錠20mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 433,
+  "label": "ソラナックス0.4mg錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 434,
+  "label": "センノシド錠12mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 436,
+  "label": "セフカペン錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 437,
+  "label": "グリミクロン錠40mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 439,
+  "label": "ロスバスタチンOD錠5mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 440,
+  "label": "レパグリニド錠0.25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 441,
+  "label": "エナラプリルマレイン酸塩錠2.5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 442,
+  "label": "メトホルミン塩酸塩錠500mgMT「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 443,
+  "label": "ダパグリフロジンOD錠5mg「杏林」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 444,
+  "label": "プラバスタチンNa錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 445,
+  "label": "ピタバスタチンCa錠2mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 446,
+  "label": "ビムパット錠100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 447,
+  "label": "ビソプロロールフマル酸塩錠2.5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 448,
+  "label": "ニフェジピンCR錠20mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 449,
+  "label": "エスエーワン配合OD錠T20「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 450,
+  "label": "ケフレックスカプセル250mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 451,
+  "label": "キネダック錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 452,
+  "label": "オルケディア錠2mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 453,
+  "label": "エチゾラム錠0.5mg「SW」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 454,
+  "label": "イミダフェナシンOD錠0.1mg「杏林」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 455,
+  "label": "イニシンク配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 456,
+  "label": "アロプリノール錠100mg「杏林」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 457,
+  "label": "アムロジピン錠5mg「明治」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 458,
+  "label": "アムロジピンOD錠5mg「NS」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 459,
+  "label": "アトルバスタチン錠10mg「VTRS」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 460,
+  "label": "炭酸ランタンOD錠250mg「フソー」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 461,
+  "label": "ピコスルファートNa錠2.5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 462,
+  "label": "エゼチミブ錠10mg「明治」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 463,
+  "label": "フェブキソスタット錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 464,
+  "label": "ビムパット錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 465,
+  "label": "ビソプロロールフマル酸塩錠5mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 466,
+  "label": "パルモディアXR錠0.4mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 467,
+  "label": "ニフェジピンCR錠40mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 468,
+  "label": "デキストロメトルファン臭化水素酸塩錠15mg「ツルハラ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 469,
+  "label": "テオフィリン徐放錠100mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 470,
+  "label": "セレコキシブ錠200mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 471,
+  "label": "クロピドグレル錠75mg「サンド」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 472,
+  "label": "クラリスロマイシン錠200mg「大正」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 473,
+  "label": "オルケディア錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 475,
+  "label": "エクメット配合錠LD",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 476,
+  "label": "イグラチモド錠25mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 477,
+  "label": "アンブロキソール塩酸塩徐放OD錠45mg「ZE」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 478,
+  "label": "アリセプトD錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 479,
+  "label": "アムロジピン錠5mg「ケミファ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 480,
+  "label": "アタラックスPカプセル25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 481,
+  "label": "ロペラミド塩酸塩カプセル1mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 482,
+  "label": "レンドルミン錠0.25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 483,
+  "label": "モサプリドクエン酸塩錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 484,
+  "label": "ブロチゾラム錠0.25mg「EMEC」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 485,
+  "label": "トアラセット配合錠「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 486,
+  "label": "タモキシフェン錠20mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 487,
+  "label": "テプレノンカプセル50mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 488,
+  "label": "ジフェニドール塩酸塩錠25mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 489,
+  "label": "クレストール錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 490,
+  "label": "オルメサルタンOD錠20mg「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 491,
+  "label": "オフェブカプセル100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 492,
+  "label": "アトルバスタチン錠5mg「Me」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 493,
+  "label": "アテノロール錠25mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 494,
+  "label": "アセトアミノフェン錠200mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 495,
+  "label": "アクトス錠15mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 496,
+  "label": "レバミピド錠100mg「ZE」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 497,
+  "label": "リベルサス錠7mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 498,
+  "label": "ユリス錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 499,
+  "label": "ユベラ錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 500,
+  "label": "ユベラNカプセル100mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 501,
+  "label": "メトホルミン塩酸塩錠250mgMT「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 502,
+  "label": "チアプリド錠50mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 503,
+  "label": "フェソテロジンフマル酸塩錠4mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 504,
+  "label": "プラザキサカプセル110mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 505,
+  "label": "フルイトラン錠2mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 506,
+  "label": "ビソプロロールフマル酸塩錠0.625mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 507,
+  "label": "トリアゾラム錠0.25mg「日新」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 508,
+  "label": "トラマドール塩酸塩OD錠25mg「KO」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 509,
+  "label": "タムスロシン塩酸塩OD錠0.2mg「明治」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 510,
+  "label": "ゾルピデム酒石酸塩OD錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 511,
+  "label": "サイレース錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 512,
+  "label": "クリアナール錠200mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 513,
+  "label": "クエン酸第一鉄Na錠50mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 515,
+  "label": "カルベジロール錠2.5mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 516,
+  "label": "オルメサルタンOD錠40mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 517,
+  "label": "アルファカルシドールカプセル0.5μg「フソー」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 518,
+  "label": "アムロジン錠2.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 519,
+  "label": "アムロジピン錠2.5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 520,
+  "label": "プラバスタチンNa錠5mg「Me」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 521,
+  "label": "アジルサルタン錠10mg「TCK」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 522,
+  "label": "一硝酸イソソルビド錠20mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 523,
+  "label": "ベニジピン塩酸塩錠4mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 524,
+  "label": "プレガバリンOD錠75mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 525,
+  "label": "プリンペラン錠5",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 526,
+  "label": "ファロム錠200mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 527,
+  "label": "ピタバスタチンCa・OD錠1mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 528,
+  "label": "ニコランジル錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 529,
+  "label": "チザニジン錠1mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 530,
+  "label": "テラムロ配合錠AP「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 532,
+  "label": "ジルチアゼム塩酸塩Rカプセル100mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 533,
+  "label": "シロドシンOD錠4mg「Me」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 534,
+  "label": "コントミン糖衣錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 535,
+  "label": "コルヒチン錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 536,
+  "label": "カムシア配合錠LD「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 537,
+  "label": "エソメプラゾールカプセル20mg「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 538,
+  "label": "ウルソデオキシコール酸錠100mg「ZE」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 539,
+  "label": "イルベサルタン錠100mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 540,
+  "label": "アンブロキソール塩酸塩錠15mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 541,
+  "label": "ロサルヒド配合錠LD「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 542,
+  "label": "レバミピド錠100mg「EMEC」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 544,
+  "label": "モサプリドクエン酸塩錠5mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 545,
+  "label": "メキシチールカプセル50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 546,
+  "label": "フェブキソスタット錠20mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 549,
+  "label": "ニューロタン錠50mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 550,
+  "label": "センノシド錠12mg「クニヒロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 551,
+  "label": "セファランチン錠1mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 552,
+  "label": "グリメピリド錠1mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 553,
+  "label": "エルデカルシトールカプセル0.5μg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 554,
+  "label": "エペリゾン塩酸塩錠50mg「NIG」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 555,
+  "label": "エナラプリルマレイン酸塩錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 556,
+  "label": "カルベジロール錠1.25mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 557,
+  "label": "アムロジピン錠5mg「TCK」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 558,
+  "label": "ジルムロ配合OD錠HD「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 559,
+  "label": "アスピリン腸溶錠100mg「ZE」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 560,
+  "label": "ロスバスタチンOD錠2.5mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 561,
+  "label": "ロキソプロフェンNa錠60mg「YD」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 562,
+  "label": "レルミナ錠40mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 563,
+  "label": "レニベース錠10",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 564,
+  "label": "レクサプロ錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 565,
+  "label": "ルネスタ錠3mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 566,
+  "label": "リクシアナ錠30mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 567,
+  "label": "ラベプラゾールNa錠10mg「YD」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 568,
+  "label": "モサプリドクエン酸塩錠5mg「明治」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 569,
+  "label": "メトホルミン塩酸塩錠500mgMT「DSEP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 570,
+  "label": "メトホルミン塩酸塩錠250mgMT「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 571,
+  "label": "マイスリー錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 572,
+  "label": "ボグリボースOD錠0.3mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 574,
+  "label": "ビタメジン配合カプセルB25",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 575,
+  "label": "テルミサルタン錠40mg「日医工」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 576,
+  "label": "ゾルピデム酒石酸塩錠5mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 577,
+  "label": "ダパグリフロジンOD錠10mg「杏林」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 578,
+  "label": "ジルムロ配合錠HD「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 579,
+  "label": "フェブキソスタットOD錠10mg「ケミファ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 580,
+  "label": "カルベジロール錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 581,
+  "label": "カナリア配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 582,
+  "label": "エピナスチン塩酸塩錠20mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 583,
+  "label": "エバステルOD錠10mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 584,
+  "label": "アレンドロン酸錠35mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 585,
+  "label": "アルプラゾラム錠0.4mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 587,
+  "label": "アジルサルタン錠40mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 588,
+  "label": "ゾニサミドOD錠25mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 589,
+  "label": "酸化マグネシウム錠500mg「ケンエー」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 590,
+  "label": "酢酸亜鉛錠25mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 591,
+  "label": "レボレード錠12.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 592,
+  "label": "リアルダ錠1200mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 593,
+  "label": "ラベプラゾールNa錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 595,
+  "label": "ミコンビ配合錠AP",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 596,
+  "label": "ベタヒスチンメシル酸塩錠6mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 597,
+  "label": "プラバスタチンNa錠5mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 598,
+  "label": "フロセミド錠40mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 599,
+  "label": "ビソプロロールフマル酸塩錠0.625mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 600,
+  "label": "アビラテロン酢酸エステル錠250mg「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 602,
+  "label": "トラディアンス配合錠BP",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 603,
+  "label": "デカドロン錠0.5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 604,
+  "label": "テルミサルタン錠40mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 606,
+  "label": "タダラフィル錠5mgZA「ニプロ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 607,
+  "label": "シロスタゾールOD錠100mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 611,
+  "label": "エスシタロプラム錠10mg「明治」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 612,
+  "label": "アルプラゾラム錠0.4mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 613,
+  "label": "アトルバスタチン錠5mg「NP」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 614,
+  "label": "レンビマカプセル4mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 615,
+  "label": "レベチラセタム錠500mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 617,
+  "label": "リセドロン酸Na錠75mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 619,
+  "label": "ラミクタール錠25mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 621,
+  "label": "ポリフル錠500mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 622,
+  "label": "ボグリボースOD錠0.2mg「トーワ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 623,
+  "label": "ベシケアOD錠5mg",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 625,
+  "label": "フェキソフェナジン塩酸塩錠60mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 626,
+  "label": "ファモチジンD錠10mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 627,
+  "label": "ピーエイ配合錠",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 628,
+  "label": "ピタバスタチンCa錠1mg「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 631,
+  "label": "タダラフィル錠5mgZA「サワイ」",
+  "cohort": "ranked_added"
+ },
+ {
+  "priority": 632,
+  "label": "ゾルピデム酒石酸塩錠10mg「NP」",
+  "cohort": "ranked_added"
+ }
+]
