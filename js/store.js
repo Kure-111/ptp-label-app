@@ -6,8 +6,10 @@
 
   // ------------------------------------------------------------ 設定
   var SKEY = 'ptp.settings.v1';
+  // 研究者の GAS（API）。URL は秘密ではない（合言葉で守る）ので既定値として固定する。
+  var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyB--3upUVedts9tX8D7E31Smw_NlZnSZRH9UTRDK_9ZcKlJ6vW2iVEj4pMm3OnMKyRTw/exec';
   var defaults = {
-    gasUrl: '', pass: '', photographer: '', autoDelete: true,
+    gasUrl: DEFAULT_GAS_URL, pass: '', photographer: '', autoDelete: true,
     method: 'auto',          // auto | B | A
     learnedMethod: null,     // auto のとき、この GAS では A が必要と分かった場合に 'A'
     learnedFor: '',          // learnedMethod を学んだ GAS URL
@@ -19,6 +21,7 @@
     var o = {};
     try { o = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { o = {}; }
     cache = Object.assign({}, defaults, o);
+    if (!cache.gasUrl) cache.gasUrl = DEFAULT_GAS_URL;
     if (!cache.deviceId) {
       cache.deviceId = U.randHex(4);
       persist();
