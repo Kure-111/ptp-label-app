@@ -1,7 +1,7 @@
 /* service worker: アプリ本体をキャッシュして、オフラインでも開けるようにする。
  * 同じ配信元のファイルは「ネットワーク優先、だめならキャッシュ」。
  * GAS や Google への通信（別オリジン・GET 以外）には手を出さない。 */
-var CACHE = 'ptp-app-v1.1.1';
+var CACHE = 'ptp-app-v1.1.2';
 var FILES = [
   './', 'index.html', 'app.css', 'detect.js', 'manifest.webmanifest', 'drug_list.json',
   'js/util.js', 'js/exif.js', 'js/store.js', 'js/api.js', 'js/crops.js', 'js/sync.js', 'js/labeler.js', 'js/app.js',
@@ -27,7 +27,8 @@ self.addEventListener('fetch', function (e) {
   if (req.method !== 'GET') return;
   var url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  e.respondWith(fetch(req).then(function (res) {
+  // ブラウザの HTTP キャッシュ（GitHub Pages は最大10分）に古い版が残らないよう、毎回サーバーに確認する
+  e.respondWith(fetch(req.url, { cache: 'no-cache', credentials: 'same-origin' }).then(function (res) {
     if (res && res.ok) {
       var copy = res.clone();
       caches.open(CACHE).then(function (c) { c.put(req, copy); });
