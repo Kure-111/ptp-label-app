@@ -214,7 +214,6 @@
     }
     if (!sess) {
       html += '<div class="card"><h2>撮影を始める</h2><p class="sub">写真の用途を決めてから撮影します（あとから変えられません）。</p>';
-      html += '<label class="field" for="in-photographer">撮影者の略称</label><input type="text" id="in-photographer" maxlength="8" placeholder="例: M" value="' + esc(s.photographer || '') + '" autocomplete="off">';
       html += '<label class="field" id="purpose-lbl">用途（必ず選ぶ）</label><div class="purposes" role="group" aria-labelledby="purpose-lbl">';
       PURPOSES.forEach(function (p) {
         var on = startForm.purpose === p.k;
@@ -234,7 +233,7 @@
         html += '<div class="row between" style="margin-top:8px"><div><b style="font-size:25px">' + dcount + '</b> <span class="sub">枚（この薬剤）</span></div><button id="btn-change-drug" class="btn small" type="button">薬剤を変える</button></div></div>';
       }
       html += '<div class="card"><div class="row between"><div><div class="sub">いまの撮影</div><div style="font-size:21px;font-weight:800">' + esc(sess.purpose) + '</div></div>';
-      html += '<div style="text-align:right"><div class="sub">撮影者 ' + esc(sess.photographer) + '</div><div class="sub mono">' + (sess.remoteId ? esc(sess.remoteId) : '番号は送信時に付きます') + '</div></div></div>';
+      html += '<div style="text-align:right"><div class="sub mono">' + (sess.remoteId ? esc(sess.remoteId) : '番号は送信時に付きます') + '</div></div></div>';
       html += '<div class="row" style="margin-top:10px;gap:18px"><div><b style="font-size:25px">' + list.length + '</b> <span class="sub">枚撮影</span></div><div><b style="font-size:25px">' + labeled + '</b> <span class="sub">枚ラベル済み</span></div></div></div>';
       html += '<button id="btn-camera" class="btn primary block big cam-btn" type="button">' + ICO.cam + '<span>撮影する</span></button>';
       html += '<div style="height:10px"></div><button id="btn-library" class="btn block" type="button">ライブラリから選ぶ</button>';
@@ -265,17 +264,15 @@
   }
 
   function startSession() {
-    var name = ($('in-photographer').value || '').trim();
-    if (!name) { toast('撮影者の略称を入れてください'); $('in-photographer').focus(); return; }
     if (!startForm.purpose) { toast('用途を選んでください'); return; }
     if (startForm.purpose === '単剤評価' && !startForm.drug) { toast('撮る薬剤を選んでください'); return; }
     var now = new Date();
     var sess = {
-      key: 'c' + U.randHex(14), purpose: startForm.purpose, photographer: name,
+      key: 'c' + U.randHex(14), purpose: startForm.purpose, photographer: '',
       startedAt: U.isoLocal(now), startedMs: now.getTime(), remoteId: null, endedAt: null, endSent: false, err: null,
       drug: startForm.purpose === '単剤評価' ? Object.assign({}, startForm.drug) : null
     };
-    settings.set({ photographer: name, activeSession: sess.key });
+    settings.set({ activeSession: sess.key });
     store.saveSession(sess).then(function () {
       renderCapture();
       toast('撮影を始めました');
@@ -641,8 +638,7 @@
     html += '<div class="sub" style="margin-top:6px">ホーム画面に追加したアプリは、Safari とは別の保存領域になります。リンクを Safari で開いたあと、ここに貼り付けても取り込めます。</div>';
     html += '<div style="height:10px"></div><button id="btn-copylink" class="btn small" type="button"' + (settings.configured() ? '' : ' disabled') + '>リンクを作る（QR・コピー）</button><div id="admin-qr" style="margin-top:12px" hidden></div></div>';
 
-    html += '<div class="card"><h2>撮影</h2><label class="field" for="set-photog">撮影者の略称（既定）</label><input type="text" id="set-photog" maxlength="8" value="' + esc(s.photographer) + '">';
-    html += '<div class="switch-row" style="margin-top:12px"><div><b>届いたら端末から原本を消す</b><div class="sub">到着確認のあとだけ消します（縮小画像は残るので、あとからラベルを直せます）</div></div><input type="checkbox" id="set-autodel"' + (s.autoDelete ? ' checked' : '') + '></div>';
+    html += '<div class="card"><h2>撮影</h2><div class="switch-row"><div><b>届いたら端末から原本を消す</b><div class="sub">到着確認のあとだけ消します（縮小画像は残るので、あとからラベルを直せます）</div></div><input type="checkbox" id="set-autodel"' + (s.autoDelete ? ' checked' : '') + '></div>';
     html += '<label class="field" for="set-method">送信方式</label><select id="set-method">';
     [['auto', '自動（まず直接送信、だめならGAS経由）'], ['B', 'B: 直接送信のみ'], ['A', 'A: GAS経由のみ']].forEach(function (o) {
       html += '<option value="' + o[0] + '"' + (s.method === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
@@ -1073,7 +1069,52 @@
     $('sheet-clear').hidden = true;
     setSheetFilter('all');
     renderSheet('');
+    fitSheetToViewport();
+    drawSheetZoom(box);
     setTimeout(function () { $('sheet-q').focus(); }, 60);
+  }
+
+  /** 薬剤名を選ぶ間、いま囲んでいる枠の中身を拡大して見せる。縮小画像（labeler が持つ向き適用後の絵）から切り出す。
+   *  枠の座標は「向き適用後の画素」なので、縮小画像との比（img.width / W）だけで対応する（EXIF の回転は縮小画像を作る時点で済んでいる） */
+  function drawSheetZoom(box) {
+    var z = $('sheet-zoom'), cv = $('sheet-zoom-cv');
+    var L = labeler;
+    if (!box || !L || !L.img || !L.W || !L.H || !(box.x1 > box.x0) || !(box.y1 > box.y0)) { z.hidden = true; cv.removeAttribute('data-src'); return; }
+    z.hidden = false;
+    var r = z.getBoundingClientRect();
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    var cw = Math.max(1, Math.round(r.width * dpr)), ch = Math.max(1, Math.round(r.height * dpr));
+    if (cv.width !== cw) cv.width = cw;
+    if (cv.height !== ch) cv.height = ch;
+    var m = Math.max(box.x1 - box.x0, box.y1 - box.y0) * 0.08;               // 枠のまわりを少し足して、囲みが見えるようにする
+    var sx0 = Math.max(0, box.x0 - m), sy0 = Math.max(0, box.y0 - m);
+    var sx1 = Math.min(L.W, box.x1 + m), sy1 = Math.min(L.H, box.y1 + m);
+    var sw = sx1 - sx0, sh = sy1 - sy0;
+    var s = Math.min(cw / sw, ch / sh);
+    var dw = sw * s, dh = sh * s, ox = (cw - dw) / 2, oy = (ch - dh) / 2;
+    var kx = L.img.width / L.W, ky = L.img.height / L.H;
+    var ctx = cv.getContext('2d');
+    ctx.fillStyle = '#111';
+    ctx.fillRect(0, 0, cw, ch);
+    try { ctx.drawImage(L.img, sx0 * kx, sy0 * ky, sw * kx, sh * ky, ox, oy, dw, dh); } catch (e) { /* 画像が閉じられていたら黒のまま */ }
+    ctx.strokeStyle = '#4da3ff'; ctx.lineWidth = Math.max(2, 2 * dpr); ctx.setLineDash([6 * dpr, 4 * dpr]);
+    ctx.strokeRect(ox + (box.x0 - sx0) * s, oy + (box.y0 - sy0) * s, (box.x1 - box.x0) * s, (box.y1 - box.y0) * s);
+    cv.dataset.src = [sx0, sy0, sw, sh].map(Math.round).join(',');
+    cv.dataset.box = [box.x0, box.y0, box.x1, box.y1].map(Math.round).join(',');
+    var n = L.ordered().indexOf(box) + 1;
+    $('sheet-zoom-cap').textContent = (n ? '枠 ' + n : 'この枠') + (box.name ? '：' + box.name : '');
+  }
+  /** キーボードが出て見える範囲が狭くなったら、検索シートを見える範囲に収める（拡大写真・検索欄・候補が同時に見える） */
+  function fitSheetToViewport() {
+    var sh = $('sheet');
+    if (sh.hidden) return;
+    var vv = window.visualViewport;
+    var fit = !!vv && (vv.height < window.innerHeight - 40 || vv.offsetTop > 1);
+    sh.classList.toggle('vvfit', fit);
+    sh.style.top = fit ? vv.offsetTop + 'px' : '';
+    sh.style.bottom = fit ? 'auto' : '';
+    sh.style.height = fit ? vv.height + 'px' : '';
+    if (lb.sheetBox) requestAnimationFrame(function () { if (!sh.hidden) drawSheetZoom(lb.sheetBox); });
   }
   function drugRow(label, tag, attrs, cls) {
     return buildDrugRowHtml(label, tag, attrs, cls);
@@ -1300,14 +1341,9 @@
       }
     });
 
-    document.body.addEventListener('input', function (e) {
-      // 撮影開始画面で入れた略称は、開始前でも次回の既定値として保存する（設定画面にも反映される）
-      if (e.target.id === 'in-photographer') settings.set({ photographer: e.target.value.trim().slice(0, 8) });
-    });
     document.body.addEventListener('change', function (e) {
       var t = e.target;
       if (t.id === 'list-filter') { listFilter = t.value; renderList(); }
-      else if (t.id === 'set-photog') settings.set({ photographer: t.value.trim().slice(0, 8) });
       else if (t.id === 'set-autodel') { settings.set({ autoDelete: t.checked }); sync.kick(false); }
       else if (t.id === 'set-method') { settings.set({ method: t.value }); renderSettings(); }
     });
@@ -1358,6 +1394,11 @@
         renderPanel();
       }
     });
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', fitSheetToViewport);
+      window.visualViewport.addEventListener('scroll', fitSheetToViewport);
+    }
+    window.addEventListener('resize', function () { if (!$('sheet').hidden && lb.sheetBox) drawSheetZoom(lb.sheetBox); });
     $('sheet-q').addEventListener('input', function () { renderSheet($('sheet-q').value); });
     $('sheet-clear').addEventListener('click', function () {
       $('sheet-q').value = '';

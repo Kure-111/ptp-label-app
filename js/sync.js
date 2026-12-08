@@ -78,7 +78,7 @@
       scene: U.sceneOf(sess.purpose),
       captured_at: p.capturedAt,
       labeled_at: L.labeledAt,
-      photographer: sess.photographer,
+      photographer: sess.photographer || '',
       device: navigator.userAgent.slice(0, 300),
       source_sha256: p.sha256,
       no_personal_info_confirmed: true,
@@ -96,7 +96,7 @@
       schema_version: 1,
       session_id: s.remoteId,
       purpose: U.normPurpose(s.purpose),
-      photographer: s.photographer,
+      photographer: s.photographer || '',
       device_id: settings.get().deviceId,
       device: navigator.userAgent.slice(0, 300),
       started_at: s.startedAt,
@@ -113,7 +113,7 @@
     if (s.remoteId) return Promise.resolve(s);
     if (sessionPromises[key]) return sessionPromises[key];
     var pr = api.call('startSession', {
-      purpose: U.normPurpose(s.purpose), photographer: s.photographer, deviceId: settings.get().deviceId,
+      purpose: U.normPurpose(s.purpose), photographer: s.photographer || '', deviceId: settings.get().deviceId,
       device: navigator.userAgent.slice(0, 300), startedAt: s.startedAt, clientKey: s.key, appVersion: PTP.VERSION
     }).then(function (r) {
       s.remoteId = r.sessionId;
