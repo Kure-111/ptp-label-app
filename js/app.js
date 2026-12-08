@@ -1104,6 +1104,49 @@
     var n = L.ordered().indexOf(box) + 1;
     $('sheet-zoom-cap').textContent = (n ? '枠 ' + n : 'この枠') + (box.name ? '：' + box.name : '');
   }
+  /** つまみ・拡大画像を下へ引くと、検索シートを閉じる（80px 以上、または速いスワイプ）。指に合わせてシートが下がり、足りなければ戻る。
+   *  Pointer Events を使う（iOS Safari 13 以上で touch も pointer として届く）。対象は touch-action:none にしてあるので、候補一覧のスクロールとは干渉しない。
+   *  閉じる処理は「閉じる」ボタンの click をそのまま呼ぶ。 */
+  function initSheetDragClose() {
+    var card = document.querySelector('#sheet .sheet-card');
+    var st = null;
+    function onDown(e) {
+      if (st || (e.pointerType === 'mouse' && e.button !== 0)) return;
+      st = { id: e.pointerId, y0: e.clientY, t0: e.timeStamp, dy: 0, el: e.currentTarget };
+      try { st.el.setPointerCapture(e.pointerId); } catch (x) { /* 無視 */ }
+      card.classList.remove('settling'); card.classList.add('dragging');
+    }
+    function onMove(e) {
+      if (!st || e.pointerId !== st.id) return;
+      st.dy = Math.max(0, e.clientY - st.y0);
+      card.style.transform = 'translateY(' + st.dy + 'px)';
+    }
+    function onUp(e) {
+      if (!st || e.pointerId !== st.id) return;
+      var dy = st.dy, dt = Math.max(1, e.timeStamp - st.t0), cancel = e.type === 'pointercancel';
+      st = null;
+      card.classList.remove('dragging');
+      if (!cancel && (dy >= 80 || (dy >= 24 && dy / dt >= 0.5))) {
+        card.classList.add('settling');
+        card.style.transform = 'translateY(100%)';
+        setTimeout(function () {
+          card.classList.remove('settling'); card.style.transform = '';
+          if (!$('sheet').hidden) $('sheet-close').click();
+        }, 200);
+      } else {
+        card.classList.add('settling');
+        card.style.transform = '';
+        setTimeout(function () { card.classList.remove('settling'); }, 220);
+      }
+    }
+    ['#sheet .sheet-handle', '#sheet-zoom'].forEach(function (sel) {
+      var el = document.querySelector(sel);
+      el.addEventListener('pointerdown', onDown);
+      el.addEventListener('pointermove', onMove);
+      el.addEventListener('pointerup', onUp);
+      el.addEventListener('pointercancel', onUp);
+    });
+  }
   /** キーボードが出て見える範囲が狭くなったら、検索シートを見える範囲に収める（拡大写真・検索欄・候補が同時に見える） */
   function fitSheetToViewport() {
     var sh = $('sheet');
@@ -1418,6 +1461,7 @@
       // 描いたばかりで名前を決めずに閉じた枠は、そのまま残す（未確認）
       if (b && labeler) { labeler.draw(); renderPanel(); }
     });
+    initSheetDragClose();
     $('sheet-list').addEventListener('click', function (e) {
       if (e.target.closest('#sheet-more')) { renderSheet($('sheet-q').value, true); return; }
       var t = e.target.closest('.drug');

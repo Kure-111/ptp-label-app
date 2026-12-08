@@ -392,7 +392,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 }
 /* 薬剤名を選ぶ間、いま囲んでいる物体を拡大して見せる（キーボードが出て低くなっても残る） */
 .sheet-zoom {
-  flex: none; position: relative; height: max(150px, 52%); margin: 2px 12px 6px;
+  flex: none; position: relative; height: max(120px, 30%); margin: 2px 12px 6px;
   border-radius: 12px; background: #111; overflow: hidden; border: 1px solid var(--line);
 }
 .sheet-zoom canvas { width: 100%; height: 100%; display: block; }
@@ -401,6 +401,14 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
   padding: 2px 8px; border-radius: 8px; pointer-events: none; max-width: calc(100% - 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .sheet.vvfit .sheet-card { height: 100%; max-height: 100%; }
+.sheet.vvfit .sheet-zoom { height: max(112px, 24%); }              /* キーボードが出て低いときは小さく（候補を2〜3件見せる） */
+@media (max-height: 600px) { .sheet-zoom { height: max(112px, 24%); } }
+/* 下へ引いて閉じる。つまみ・拡大の上では縦スワイプでページがスクロールしないようにする（Pointer Events＋touch-action） */
+#sheet .sheet-handle, #sheet .sheet-zoom, #sheet .sheet-zoom canvas { touch-action: none; }
+#sheet .sheet-handle { position: relative; }
+#sheet .sheet-handle::before { content: ''; position: absolute; left: -60px; right: -60px; top: -10px; bottom: -14px; }   /* 指で掴める大きさ */
+.sheet-card.dragging { transition: none; }
+.sheet-card.settling { transition: transform 0.2s ease-out; }
 .sheet-handle { width: 38px; height: 5px; border-radius: 3px; background: var(--border); margin: 8px auto 2px; flex: none; }
 .sheet-head { flex: none; display: flex; align-items: center; gap: 6px; padding: 6px 8px 8px 14px; }
 .search-wrap { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
