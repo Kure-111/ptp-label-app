@@ -5,7 +5,7 @@
 
   function mkErr(kind, message, extra) {
     var e = new Error(message);
-    e.kind = kind;            // net | auth | locked | config | bad_request | server | session_lost | cors
+    e.kind = kind;            // net | auth | locked | app_outdated | config | bad_request | server | session_lost | cors
     if (extra) Object.assign(e, extra);
     return e;
   }
@@ -15,7 +15,7 @@
     opts = opts || {};
     var s = PTP.settings.get();
     if (!s.gasUrl || !s.pass) return Promise.reject(mkErr('config', 'GAS の URL と合言葉が未設定です。'));
-    var body = Object.assign({ action: action, pass: s.pass }, params || {});
+    var body = Object.assign({ action: action, pass: s.pass, appVersion: PTP.VERSION }, params || {});
     var ctrl = new AbortController();
     var timer = setTimeout(function () { ctrl.abort(); }, opts.timeoutMs || 60000);
     return fetch(s.gasUrl, {

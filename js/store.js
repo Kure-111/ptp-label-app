@@ -111,13 +111,20 @@
         return Promise.all([tx('photos', 'readonly', function (s) { return s.getAll(); }),
                             tx('sessions', 'readonly', function (s) { return s.getAll(); })]);
       }).then(function (r) {
-        // 旧い用途名（評価用）で端末内に残っているデータは、複数評価 として扱う（GAS も読み替えるが、送る前にそろえる）
+        // 旧い用途名（評価用）で端末内に残っているデータは、複数評価 として扱う。
+        // 切り出しのファイル名は GAS が通し番号を振って決める（v1.5.0）。旧構造の名前は捨てて、送るときに付け直す
         r[0].forEach(function (p) {
           p.purpose = U.normPurpose(p.purpose);
           (p.crops || []).forEach(function (c) { c.file = U.normCropFile(c.file); });
           photos.set(p.photoId, p);
         });
-        r[1].forEach(function (s) { s.purpose = U.normPurpose(s.purpose); sessions.set(s.key, s); });
+        // セッション情報はドライブに送らなくなった（v1.5.0）。終えたセッションは「送信済み」として扱う
+        r[1].forEach(function (s) {
+          s.purpose = U.normPurpose(s.purpose);
+          if (s.endedAt) s.endSent = true;
+          if (!s.remoteId) s.remoteId = s.startedAt ? s.startedAt.replace(/[-:]/g, '').replace('T', '_').slice(0, 15) : s.key;
+          sessions.set(s.key, s);
+        });
         ready = true;
       });
     },

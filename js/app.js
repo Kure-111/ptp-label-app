@@ -9,8 +9,7 @@
   var PURPOSES = [
     { k: '複数評価', d: '複数薬剤の精度を測る' },
     { k: '単剤評価', d: '1薬剤ずつ精度を測る' },
-    { k: '学習用', d: 'AIに覚えさせる' },
-    { k: '未定', d: 'あとで決める' }
+    { k: '学習用', d: 'AIに覚えさせる' }
   ];
 
   var DRUGS = [];            // {priority,label,cohort,n,is41,rowHtml}
@@ -132,6 +131,7 @@
     else if (s.unsent) { cls = s.failed ? 'pill pill-warn' : 'pill pill-busy'; icoKey = s.failed ? 'warn' : 'busy'; text = s.failed ? '未送信 ' + s.unsent + ' 枚（再試行待ち）' : '未送信 ' + s.unsent + ' 枚'; }
     else if (s.photos) { cls = 'pill pill-ok'; icoKey = 'ok'; text = 'すべて送信済み ✓'; }
     else { cls = 'pill pill-ok'; icoKey = 'ok'; text = '準備OK'; }
+    if (s.held && !(s.blocked && s.blocked.kind === 'auth')) { text += '・保留 ' + s.held + ' 枚'; if (cls === 'pill pill-ok') { cls = 'pill pill-warn'; icoKey = 'warn'; } }
     el.className = cls;
     if (ic && lastPillIco !== icoKey) { ic.innerHTML = ICO[icoKey]; lastPillIco = icoKey; }
     tx.textContent = text;
@@ -172,6 +172,7 @@
 
   // ------------------------------------------------------------ 状態の文言
   function imgStatus(p) {
+    if (sync.photoState(p).held) return { t: '保留（用途「' + p.purpose + '」は廃止）', c: 'warn' };
     var s = sync.summary();
     if (p.img.state === 'verified') return { t: '到着確認済み ✓', c: 'ok' };
     if (s.current && s.current.photoId === p.photoId) return { t: '送信中 ' + Math.round(s.current.ratio * 100) + '%', c: 'busy' };
@@ -182,6 +183,7 @@
   }
   function labelStatus(p) {
     if (!p.label) return { t: '正解 未入力', c: 'warn' };
+    if (sync.photoState(p).held) return { t: '正解 保留', c: 'warn' };
     if (sync.photoState(p).labelPending) return p.labelErr ? { t: '正解 失敗・再試行待ち', c: 'err' } : { t: '正解 送信待ち', c: '' };
     return { t: '正解 到着確認済み ✓', c: 'ok' };
   }
@@ -233,7 +235,7 @@
         html += '<div class="row between" style="margin-top:8px"><div><b style="font-size:25px">' + dcount + '</b> <span class="sub">枚（この薬剤）</span></div><button id="btn-change-drug" class="btn small" type="button">薬剤を変える</button></div></div>';
       }
       html += '<div class="card"><div class="row between"><div><div class="sub">いまの撮影</div><div style="font-size:21px;font-weight:800">' + esc(sess.purpose) + '</div></div>';
-      html += '<div style="text-align:right"><div class="sub mono">' + (sess.remoteId ? esc(sess.remoteId) : '番号は送信時に付きます') + '</div></div></div>';
+      html += '<div style="text-align:right"><div class="sub mono">' + esc(sess.remoteId || '') + '</div></div></div>';
       html += '<div class="row" style="margin-top:10px;gap:18px"><div><b style="font-size:25px">' + list.length + '</b> <span class="sub">枚撮影</span></div><div><b style="font-size:25px">' + labeled + '</b> <span class="sub">枚ラベル済み</span></div></div></div>';
       html += '<button id="btn-camera" class="btn primary block big cam-btn" type="button">' + ICO.cam + '<span>撮影する</span></button>';
       html += '<div style="height:10px"></div><button id="btn-library" class="btn block" type="button">ライブラリから選ぶ</button>';
@@ -269,7 +271,8 @@
     var now = new Date();
     var sess = {
       key: 'c' + U.randHex(14), purpose: startForm.purpose, photographer: '',
-      startedAt: U.isoLocal(now), startedMs: now.getTime(), remoteId: null, endedAt: null, endSent: false, err: null,
+      // セッションの番号は端末が決める（開始日時_端末ID）。ドライブにセッションのフォルダは作らない（v1.5.0）
+      startedAt: U.isoLocal(now), startedMs: now.getTime(), remoteId: U.ymd(now) + '_' + U.hms(now) + '_' + settings.get().deviceId, endedAt: null, endSent: true, err: null,
       drug: startForm.purpose === '単剤評価' ? Object.assign({}, startForm.drug) : null
     };
     settings.set({ activeSession: sess.key });
@@ -291,7 +294,7 @@
     confirmDialog(msg, { ok: '終える' }).then(function (ok) {
       if (!ok) return;
       sess.endedAt = U.isoLocal(new Date());
-      if (!photosOf(sess.key).length && !sess.remoteId) sess.endSent = true;
+      sess.endSent = true;
       settings.set({ activeSession: null });
       startForm.purpose = null; startForm.drug = null;
       store.saveSession(sess).then(function () { renderCapture(); sync.kick(true); });
@@ -597,13 +600,15 @@
     var s = sync.summary();
     var html = '';
     if (s.blocked && s.blocked.kind === 'auth') html += bannerHtml('err', '<b>合言葉が違います。</b> 研究者にリンクをもらい直してください。新しいリンクを開くと、自動で送信を再開します。');
+    if (s.blocked && s.blocked.kind === 'app_outdated') html += bannerHtml('err', '<b>アプリが古くなりました。</b>' + esc(s.blocked.message) + '<br>写真は端末に残っています。');
+    if (s.held) html += bannerHtml('warn', '<b>保留の写真が ' + s.held + ' 枚あります。</b>廃止した用途（未定）で撮った写真なので、送りません。端末には残っています。研究者に相談してください。');
     if (!s.configured) html += bannerHtml('warn', '<b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。写真は端末に保存されています。');
     else if (!s.online) html += bannerHtml('warn', 'オフラインです。つながると自動で続きから送ります。');
     var pct = s.bytesTotal ? Math.round(100 * s.bytesSent / s.bytesTotal) : 100;
     html += '<div class="card"><div class="stat-grid"><div class="stat-box"><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">✓ 送信済み（枚）</div></div>';
     html += '<div class="stat-box"><div class="n" style="color:var(--accent)">' + s.unsent + '</div><div class="l">↑ 未送信（枚）</div></div>';
     html += '<div class="stat-box"><div class="n" style="color:' + (s.failed ? 'var(--err)' : 'var(--sub)') + '">' + s.failed + '</div><div class="l">! 失敗・再試行待ち</div></div></div>';
-    html += '<div class="breakdown"><div class="sub"><b>未送信の内訳</b>（1枚の写真は、写真 → 正解 → 切り出し の順に送ります）</div><div class="bd-row"><span>写真</span><b>' + s.imgPending + ' 枚</b></div><div class="bd-row"><span>正解データ</span><b>' + s.labelsPending + ' 枚</b></div><div class="bd-row"><span>切り出し</span><b>' + s.cropsPending + ' 個</b></div>' +
+    html += '<div class="breakdown"><div class="sub"><b>未送信の内訳</b>（1枚の写真は、写真 → 正解 → 切り出し の順に送ります）</div><div class="bd-row"><span>写真</span><b>' + s.imgPending + ' 枚</b></div><div class="bd-row"><span>正解データ</span><b>' + s.labelsPending + ' 枚</b></div>' + ((s.cropsTotal || s.cropsPending) ? '<div class="bd-row"><span>切り出し（学習用）</span><b>' + s.cropsPending + ' 個</b></div>' : '') +
       (s.cropsTotal ? '<div class="sub" style="margin-top:4px">切り出し 送信済み ' + s.cropsDone + ' ／ 全 ' + s.cropsTotal + ' 個' + (s.cropsSkipped ? '（うち ' + s.cropsSkipped + ' 個はPCで作ります）' : '') + '</div>' : '') + '</div>';
     html += '<div class="bar ' + (s.unsent ? '' : 'ok') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="写真の送信進捗"><i style="width:' + pct + '%"></i></div>';
     html += '<div class="row between sub" style="margin-top:6px"><span>写真 ' + U.fmtBytes(s.bytesSent) + ' / ' + U.fmtBytes(s.bytesTotal) + '</span><span>方式 ' + s.method + (s.method === 'B' ? '（直接）' : '（GAS経由）') + '</span></div>';

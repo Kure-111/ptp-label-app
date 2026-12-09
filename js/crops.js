@@ -1,4 +1,4 @@
-/* 切り出し（設計書 §15.1）。保存時に各物体の切り出し計画を即座に立て（plan）、
+/* 切り出し（設計書 §15.1・§18）。切り出しを作るのは学習用だけ（複数評価・単剤評価は作らない）。ファイル名（薬剤名_面_通し番号）は GAS が振る。保存時に各物体の切り出し計画を即座に立て（plan）、
  * 元画像（EXIF の向き適用後の座標）から余白0・リサイズなしの PNG を裏で順番に作って
  * 端末内の送信待ち（IndexedDB の crops）に入れる。window.PTP.crops
  *
@@ -113,7 +113,7 @@
     var bb = U.bboxInt(o, p.width, p.height);
     return {
       index: idx, key: p.photoId + '#' + p.labelVersion + '#' + idx,
-      file: U.cropRelPath(o, p.purpose, p.photoId, idx),
+      file: null,                      // GAS が通し番号つきの名前（学習用/切り出し/…png）を決めて、送り先を作るときに返す
       name: o.name, nameSource: o.nameSource, form: o.form, side: o.side, bbox: bb,
       state: 'building', status: 'pending', driveId: null, size: 0,
       method: null, uri: null, offset: 0, corsSuspect: 0, err: null
@@ -125,6 +125,11 @@
    * 実際に切り出しが必要な枠は state='building' になり、裏で順番に PNG 化される。
    */
   async function plan(p) {
+    if (!U.hasCrops(p.purpose)) {           // 複数評価・単剤評価: 切り出しは作らない
+      p.crops = [];
+      p.cropErr = null;
+      return { made: 0, planned: 0, reused: 0, tooLarge: 0, noOriginal: 0, error: 0 };
+    }
     var old = p.crops || [];
     var objs = p.label.objects;
     var trash = (p.cropTrash || []).slice();
@@ -139,13 +144,14 @@
       var w = it.bbox[2] - it.bbox[0], h = it.bbox[3] - it.bbox[1];
       if (w < 1 || h < 1) { it.state = 'skipped'; it.status = 'skipped_error'; info.error++; continue; }
       if (w * h > U.CROP_MAX_PIXELS) { it.state = 'skipped'; it.status = 'skipped_too_large'; info.tooLarge++; continue; }
-      // 位置も名前も属性も全く同じ送信済み切り出しがあれば、そのまま引き継ぐ
+      // 位置も薬剤名も面も全く同じ送信済み切り出しがあれば、そのまま引き継ぐ（フル/断片だけの違いは、切り出しの絵に関係ない）
       var prev = old.find(function (q) {
-        return !reused.has(q) && q.state === 'verified' && q.driveId && q.file === it.file && q.bbox.join() === it.bbox.join();
+        return !reused.has(q) && q.state === 'verified' && q.driveId && q.file && q.name === it.name && q.nameSource === it.nameSource &&
+          q.side === it.side && q.bbox.join() === it.bbox.join();
       });
       if (prev) {
         reused.add(prev);
-        it.state = 'verified'; it.status = 'sent'; it.driveId = prev.driveId; it.size = prev.size;
+        it.state = 'verified'; it.status = 'sent'; it.driveId = prev.driveId; it.size = prev.size; it.file = prev.file;
         info.reused++;
         continue;
       }

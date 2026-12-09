@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var PTP = (window.PTP = window.PTP || {});
-  PTP.VERSION = '1.4.2';
+  PTP.VERSION = '1.5.0';
 
   function pad(n, w) {
     var s = String(n);
@@ -118,12 +118,13 @@
 
   function utf8Len(s) { return new TextEncoder().encode(s).length; }
 
-  // ------------------------------------------------------------ 切り出し（設計書 §15.1）
+  // ------------------------------------------------------------ 切り出し・ドライブの構造（設計書 §18）
   var CROP_MAX_PIXELS = 16000000;      // これを超える枠は切り出さない（iPhone のキャンバス上限 約1,680万画素）
-  var CROP_ROOT = '薬剤別';
+  var PURPOSE_LIST = ['複数評価', '単剤評価', '学習用'];   // 用途は3つだけ（v1.5.0 で 未定 を廃止）
+  var CROP_PREFIX = '学習用/切り出し/';                     // 切り出しの置き場（学習用だけ）
   var FULLWIDTH = { '/': '／', '\\': '＼', ':': '：', '*': '＊', '?': '？', '"': '＂', '<': '＜', '>': '＞', '|': '｜' };
 
-  /** 薬剤別フォルダの名前。Drive・Windows で困る文字は全角へ。自由入力は「【一覧外】」を前置き。
+  /** 薬剤名の、ファイル名に使える形。Drive・Windows で困る文字は全角へ。自由入力は「【一覧外】」を前置き。
    *  gas/Code.gs・mock/mock_gas.py・tools/convert_png.py に同じ規則がある（tools/tests/crop_name_cases.json で一致を確認） */
   function cropDirName(name, source) {
     var n = String(name == null ? '' : name).replace(/[\u0000-\u001f\u007f]/g, '');
@@ -136,19 +137,20 @@
     if (!n) n = '名称なし';
     return source === 'free' ? '【一覧外】' + n : n;
   }
-  function cropFileName(photoId, index, side) { return photoId + '_' + pad(index, 2) + '_' + side + '.png'; }
-  /** ドライブのルートからの相対パス（正解JSONの crop_file） */
-  function cropRelPath(o, purpose, photoId, index) {
-    return CROP_ROOT + '/' + cropDirName(o.name, o.nameSource) + '/' + o.form + '/' + normPurpose(purpose) + '/' + cropFileName(photoId, index, o.side);
-  }
-  /** 用途名。旧名（評価用）は 複数評価 に読み替える（設計書 §16）。端末内に旧名のデータが残っていても同じ扱いにする */
+  /** 用途名。旧名（評価用）は 複数評価 に読み替える。端末内に旧名のデータが残っていても同じ扱いにする */
   var LEGACY_PURPOSES = { '評価用': '複数評価' };
   function normPurpose(p) { return Object.prototype.hasOwnProperty.call(LEGACY_PURPOSES, p) ? LEGACY_PURPOSES[p] : p; }
+  /** 廃止された用途（未定 など）。端末内に残っていても送らず、保留にする */
+  function isRetiredPurpose(p) { return PURPOSE_LIST.indexOf(normPurpose(p)) < 0; }
+  /** 切り出しを作る用途か（学習用だけ） */
+  function hasCrops(p) { return normPurpose(p) === '学習用'; }
+  /** 元画像の、ドライブのルートからの相対パス（正解JSONの image）。単剤評価の本当の名前（薬剤名_面_番号）は GAS が決めて書き換える */
+  function imagePath(purpose, photoId) { return normPurpose(purpose) + '/元画像/' + photoId + '.jpg'; }
   /** 正解JSON の scene。単剤評価だけ「単剤」、ほかは「複数」 */
   function sceneOf(purpose) { return normPurpose(purpose) === '単剤評価' ? '単剤' : '複数'; }
-  /** 端末内に残る旧い crop_file（…/評価用/…）を新しい用途名に直す */
+  /** 切り出しのファイル名（学習用/切り出し/…）。形が違うもの（旧構造の薬剤別/… など）は捨てる。通し番号は GAS が振るので、送るまでは null */
   function normCropFile(f) {
-    return typeof f === 'string' ? f.replace(/^(薬剤別\/.+\/(?:フル|断片)\/)評価用\//, '$1複数評価/') : f;
+    return (typeof f === 'string' && f.indexOf(CROP_PREFIX) === 0) ? f : null;
   }
   /** 単剤評価で自動枠から「最もそれらしい1つ」を選ぶ。score（枠の中の塗りつぶし率）× 面積。無ければ null */
   function pickSingleBox(boxes) {
@@ -171,8 +173,9 @@
     normalizeQuery: normalizeQuery, orderBoxes: orderBoxes, median: median,
     fmtBytes: fmtBytes, esc: esc, b64urlEncode: b64urlEncode, b64urlDecode: b64urlDecode,
     sleep: sleep, sha256Hex: sha256Hex, utf8Len: utf8Len,
-    normPurpose: normPurpose, sceneOf: sceneOf, normCropFile: normCropFile, pickSingleBox: pickSingleBox,
-    CROP_MAX_PIXELS: CROP_MAX_PIXELS, cropDirName: cropDirName, cropFileName: cropFileName, cropRelPath: cropRelPath, bboxInt: bboxInt
+    normPurpose: normPurpose, isRetiredPurpose: isRetiredPurpose, hasCrops: hasCrops, imagePath: imagePath, PURPOSE_LIST: PURPOSE_LIST,
+    sceneOf: sceneOf, normCropFile: normCropFile, pickSingleBox: pickSingleBox,
+    CROP_MAX_PIXELS: CROP_MAX_PIXELS, CROP_PREFIX: CROP_PREFIX, cropDirName: cropDirName, bboxInt: bboxInt
   };
 
   /** 小さなイベント中継 */
