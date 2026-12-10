@@ -68,7 +68,7 @@
   function open() {
     if (dbp) return dbp;
     dbp = new Promise(function (resolve, reject) {
-      var req = indexedDB.open(DB_NAME, 2);
+      var req = indexedDB.open(DB_NAME, 3);
       req.onupgradeneeded = function (ev) {
         var db = req.result;
         if (ev.oldVersion < 1) {
@@ -79,6 +79,9 @@
         }
         if (ev.oldVersion < 2) {
           db.createObjectStore('crops', { keyPath: 'key' });        // 送信待ちの切り出し PNG
+        }
+        if (ev.oldVersion < 3) {
+          db.createObjectStore('annots', { keyPath: 'photoId' });   // 送信待ちの枠つき画像（複数評価。JPEG。v1.7.0）
         }
       };
       req.onsuccess = function () { resolve(req.result); };
@@ -178,6 +181,15 @@
       return tx('crops', 'readwrite', function (s) {
         for (var i = 0; i < entries.length; i++) s.put({ key: entries[i].key, blob: entries[i].blob });
       });
+    },
+    putAnnot: function (photoId, blob) {
+      return tx('annots', 'readwrite', function (s) { return s.put({ photoId: photoId, blob: blob }); });
+    },
+    getAnnot: function (photoId) {
+      return tx('annots', 'readonly', function (s) { return s.get(photoId); }).then(function (r) { return r ? r.blob : null; });
+    },
+    deleteAnnot: function (photoId) {
+      return tx('annots', 'readwrite', function (s) { return s.delete(photoId); });
     },
     getCrop: function (key) {
       return tx('crops', 'readonly', function (s) { return s.get(key); }).then(function (r) { return r ? r.blob : null; });

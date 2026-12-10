@@ -201,6 +201,15 @@
     if (p.cropErr) return { t: t + ' 失敗・再試行待ち', c: 'err' };
     return { t: t, c: 'busy' };
   }
+  /** 枠つき画像（複数評価）の状態チップ。複数評価でなければ null */
+  function annotStatus(p) {
+    var a = sync.annotOf(p);
+    if (!p.label || !a) return null;
+    if (a.state === 'verified') return { t: '枠つき ✓', c: 'ok' };
+    if (a.state === 'skipped') return { t: '枠つき PCで補う', c: 'warn' };
+    if (p.annotErr) return { t: '枠つき 失敗・再試行待ち', c: 'err' };
+    return { t: '枠つき 作成・送信待ち', c: 'busy' };
+  }
   function chip(st) {
     var ico = st.c === 'ok' ? '' : st.c === 'busy' ? '↑' : st.c === 'err' ? '!' : st.c === 'warn' ? '!' : '◷';
     return '<span class="chip ' + st.c + '">' + (ico ? '<span class="chip-ico" aria-hidden="true">' + ico + '</span>' : '') + esc(st.t) + '</span>';
@@ -549,10 +558,10 @@
     } else {
       html += '<div class="grid">';
       shown.slice(0, 120).forEach(function (p) {
-        var ls = labelStatus(p), is = imgStatus(p), cs = cropStatus(p);
+        var ls = labelStatus(p), is = imgStatus(p), cs = cropStatus(p), as = annotStatus(p);
         var aria = shortId(p.photoId) + '、' + (p.label ? p.label.objects.length + '物体' : 'ラベル未入力') + '、' + is.t + '、' + ls.t;
         html += '<button type="button" class="photo-card" data-open="' + p.photoId + '" aria-label="' + esc(aria) + '"><div class="img"' + bgStyle(p) + '></div><div class="meta"><b>' + esc(shortId(p.photoId)) + '</b> ';
-        html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未保存') + '</span><div class="chips"><span class="chip purpose-chip">' + esc(p.purpose || '用途 未選択') + '</span>' + chip(is) + chip(ls) + (cs ? chip(cs) : '') + '</div></div></button>';
+        html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未保存') + '</span><div class="chips"><span class="chip purpose-chip">' + esc(p.purpose || '用途 未選択') + '</span>' + chip(is) + chip(ls) + (cs ? chip(cs) : '') + (as ? chip(as) : '') + '</div></div></button>';
       });
       html += '</div>';
       if (shown.length > 120) html += '<p class="sub" style="text-align:center">新しい 120 枚を表示しています</p>';
@@ -574,7 +583,7 @@
     html += '<div class="card"><div class="stat-grid"><div class="stat-box"><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">✓ 送信済み（枚）</div></div>';
     html += '<div class="stat-box"><div class="n" style="color:var(--accent)">' + s.unsent + '</div><div class="l">↑ 未送信（枚）</div></div>';
     html += '<div class="stat-box"><div class="n" style="color:' + (s.failed ? 'var(--err)' : 'var(--sub)') + '">' + s.failed + '</div><div class="l">! 失敗・再試行待ち</div></div></div>';
-    html += '<div class="breakdown"><div class="sub"><b>未送信の内訳</b>（1枚の写真は、写真 → 正解 → 切り出し の順に送ります）</div><div class="bd-row"><span>写真</span><b>' + s.imgPending + ' 枚</b></div><div class="bd-row"><span>正解データ</span><b>' + s.labelsPending + ' 枚</b></div>' + ((s.cropsTotal || s.cropsPending) ? '<div class="bd-row"><span>切り出し（学習用）</span><b>' + s.cropsPending + ' 個</b></div>' : '') +
+    html += '<div class="breakdown"><div class="sub"><b>未送信の内訳</b>（1枚の写真は、写真 → 正解 → 切り出し／枠つき の順に送ります）</div><div class="bd-row"><span>写真</span><b>' + s.imgPending + ' 枚</b></div><div class="bd-row"><span>正解データ</span><b>' + s.labelsPending + ' 枚</b></div>' + ((s.cropsTotal || s.cropsPending) ? '<div class="bd-row"><span>切り出し（学習用）</span><b>' + s.cropsPending + ' 個</b></div>' : '') + (s.annotTotal ? '<div class="bd-row"><span>枠つき画像（複数評価）</span><b>' + s.annotPending + ' 枚</b></div>' : '') +
       (s.cropsTotal ? '<div class="sub" style="margin-top:4px">切り出し 送信済み ' + s.cropsDone + ' ／ 全 ' + s.cropsTotal + ' 個' + (s.cropsSkipped ? '（うち ' + s.cropsSkipped + ' 個はPCで作ります）' : '') + '</div>' : '') + '</div>';
     html += '<div class="bar ' + (s.unsent ? '' : 'ok') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="写真の送信進捗"><i style="width:' + pct + '%"></i></div>';
     html += '<div class="row between sub" style="margin-top:6px"><span>写真 ' + U.fmtBytes(s.bytesSent) + ' / ' + U.fmtBytes(s.bytesTotal) + '</span><span>方式 ' + s.method + (s.method === 'B' ? '（直接）' : '（GAS経由）') + '</span></div>';
@@ -582,11 +591,11 @@
     var photos = store.photos();
     if (!photos.length) html += '<div class="empty">送信する写真はまだありません。</div>';
     photos.slice(0, 60).forEach(function (p) {
-      var is = imgStatus(p), ls = labelStatus(p), cs = cropStatus(p);
+      var is = imgStatus(p), ls = labelStatus(p), cs = cropStatus(p), as = annotStatus(p);
       var cur = s.current && s.current.photoId === p.photoId;
-      var aria = shortId(p.photoId) + '、写真 ' + is.t + '、' + ls.t + (cs ? '、' + cs.t : '');
+      var aria = shortId(p.photoId) + '、写真 ' + is.t + '、' + ls.t + (cs ? '、' + cs.t : '') + (as ? '、' + as.t : '');
       html += '<button type="button" class="card send-card" data-open="' + p.photoId + '" aria-label="' + esc(aria) + '"><div class="th"' + bgStyle(p) + '></div><div class="grow"><div class="row between"><b>' + esc(shortId(p.photoId)) + '</b><span class="sub">' + U.fmtBytes(p.size) + '</span></div>';
-      html += '<div class="chips">' + chip({ t: '写真 ' + is.t, c: is.c }) + chip(ls) + (cs ? chip(cs) : '') + '</div>';
+      html += '<div class="chips">' + chip({ t: '写真 ' + is.t, c: is.c }) + chip(ls) + (cs ? chip(cs) : '') + (as ? chip(as) : '') + '</div>';
       if (cur) html += '<div class="mini-bar"><i style="width:' + Math.round(s.current.ratio * 100) + '%"></i></div>';
       if (p.err) html += '<div class="errline">! ' + esc(p.err.message) + '（' + p.err.count + '回目）</div>';
       if (p.labelErr) html += '<div class="errline">! 正解: ' + esc(p.labelErr.message) + '</div>';
@@ -1509,6 +1518,9 @@
     var cinfo;
     try { cinfo = await PTP.crops.plan(p); }
     catch (e) { cinfo = PTP.crops.markAllError(p, e); }
+    // 複数評価だけ、枠つき画像（確認用）を作る計画を立てる。ほかの用途なら端末内のものを捨てる（設計書 §20）
+    try { await PTP.annot.plan(p); }
+    catch (e) { p.annot = { labelVersion: p.labelVersion, labeledAt: p.label.labeledAt, state: 'skipped', status: 'skipped_error', err: String(e && e.message || e) }; }
     await store.savePhoto(p);
     if (boxes.length) {
       settings.set({
@@ -1524,6 +1536,7 @@
     if (labeler) labeler.setImage(null, 0, 0);
     lb.photo = null;
     if (cinfo.planned > 0) PTP.crops.enqueueBuild(p.photoId);
+    if (p.annot && p.annot.state === 'building') PTP.annot.enqueueBuild(p.photoId);
     sync.kick(true);
     var note = '';
     if (cinfo.noOriginal) note += '\n原本が端末に無いため、切り出し ' + cinfo.noOriginal + ' 個はPCで作ります。';

@@ -1,8 +1,8 @@
 /**
- * 薬剤部撮影アプリ  GAS 側（API だけ。画面は GitHub Pages から配信する）  v1.4.0
+ * 薬剤部撮影アプリ  GAS 側（API だけ。画面は GitHub Pages から配信する）  v1.5.0
  *
  * - doPost に text/plain の JSON を受け取る（CORS の事前確認を避けるため）。
- *     {"action":"...", "pass":"合言葉", "appVersion":"1.6.0", ...}
+ *     {"action":"...", "pass":"合言葉", "appVersion":"1.7.0", ...}
  * - 返り値は常に JSON。 {"ok":true, ...} または {"ok":false, "error":"auth|locked|app_outdated|bad_request|server", "message":"..."}
  * - 合言葉とルートフォルダ ID は Script Properties（コードには書かない）:
  *     PASSPHRASE     : 合言葉
@@ -13,6 +13,7 @@
  *   PTP撮影データ/学習用/切り出し/{薬剤名}_{表|裏}_{通し番号3桁}.png      ← 枠ごとの切り出し（学習用だけ）
  *   PTP撮影データ/学習用/labels.json
  *   PTP撮影データ/複数評価/元画像/{写真ID}.jpg , labels.json              ← 切り出しは作らない
+ *   PTP撮影データ/複数評価/枠つき/{写真ID}.jpg                              ← 枠・番号・薬剤名を描き込んだ確認用の画像（複数評価だけ。設計書 §20）
  *   PTP撮影データ/単剤評価/元画像/{薬剤名}_{表|裏}_{通し番号3桁}.jpg , labels.json
  *
  * アクション:
@@ -24,24 +25,32 @@
  *   createCropUpload      方式B: 切り出し PNG の送り先を発行（学習用/切り出し/。通し番号はここで振る）
  *   uploadCropBase64      方式A: 切り出し PNG を base64 のかけらで中継
  *   verifyCrop            切り出しの到着確認（存在・大きさ・ファイルID）
- *   movePhoto             用途を直した写真を、古い用途から外す（写真を新しい用途の元画像へ移し、古い正解と切り出しを消す）。新しい用途の正解は、このあと saveLabel で入れる
+ *   movePhoto             用途を直した写真を、古い用途から外す（写真を新しい用途の元画像へ移し、古い正解と切り出し・枠つきを消す）。新しい用途の正解は、このあと saveLabel で入れる
+ *   createAnnotUpload     方式B: 枠つき画像（複数評価/枠つき/{写真ID}.jpg）の送り先を発行（同じ名前が既にあれば、古いほうはゴミ箱へ）
+ *   uploadAnnotBase64     方式A: 枠つき画像を base64 のかけらで中継
+ *   verifyAnnot           枠つき画像の到着確認（存在・大きさ・ファイルID）
+ *   finishAnnot           届いた枠つき画像を labels.json のその写真の件に記録（annot_file・annot_drive_id・annot_labeled_at・annot_status）
+ *   listLabels            用途の labels.json の要約（読むだけ。後から枠つきを作る道具が、写真IDと正解の対応を確かめるのに使う）
  *   trashFiles            古い切り出しをゴミ箱へ（このアプリが作った 学習用/切り出し/ 配下のファイルだけ）
  *
  * エディタから手動で実行する関数: 初期設定 / 移行の下見 / 旧構造から移行
  */
 
-var VERSION = '1.4.0';
-var MIN_APP_VERSION = '1.6.0';
+var VERSION = '1.5.0';
+var MIN_APP_VERSION = '1.7.0';
 var ROOT_NAME = 'PTP撮影データ';
 var DIR_IMAGES = '元画像';
 var DIR_CROPS = '切り出し';        // 学習用だけにある
+var DIR_ANNOT = '枠つき';          // 複数評価だけにある（枠つき画像）
 var LABELS_NAME = 'labels.json';
 var CROP_MARK = 'ptp-capture-crop';   // アプリが作った切り出しの印（Drive の説明欄）。trashFiles はこの印があるものしか消さない
+var ANNOT_MARK = 'ptp-capture-annot'; // アプリが作った枠つき画像の印（Drive の説明欄）。movePhoto はこの印があるものしか消さない
 var SIDES = ['表', '裏'];
 var FORMS = ['フル', '断片'];
 var PURPOSES = ['学習用', '複数評価', '単剤評価'];
 var PURPOSE_LEARN = '学習用';
 var PURPOSE_SINGLE = '単剤評価';
+var PURPOSE_MULTI = '複数評価';
 var FAIL_LIMIT = 20;          // 10 分間にこの回数を超えて失敗したら一時拒否
 var FAIL_WINDOW_SEC = 600;
 var TZ = 'Asia/Tokyo';
@@ -88,7 +97,12 @@ var HANDLERS_ = {
   uploadCropBase64: uploadCropBase64_,
   verifyCrop: verifyCrop_,
   trashFiles: trashFiles_,
-  movePhoto: movePhoto_
+  movePhoto: movePhoto_,
+  createAnnotUpload: createAnnotUpload_,
+  uploadAnnotBase64: uploadAnnotBase64_,
+  verifyAnnot: verifyAnnot_,
+  finishAnnot: finishAnnot_,
+  listLabels: listLabels_
 };
 
 function json_(obj) {
@@ -254,6 +268,7 @@ function readmeText_() {
     '  学習用/切り出し/{薬剤名}_{表|裏}_{通し番号3桁}.png    枠ごとの切り出し（アプリが撮影の場で作って送る。余白0・リサイズなし・PNG）',
     '  学習用/labels.json                                  学習用の全写真の正解（1ファイル）',
     '  複数評価/元画像/{写真ID}.jpg , 複数評価/labels.json   複数薬剤の評価用。切り出しは作らない',
+    '  複数評価/枠つき/{写真ID}.jpg                          枠・番号・薬剤名・表/裏・フル/断片を描き込んだ確認用の画像（長辺2000px。元画像と labels.json は変えない。学習には使わない）',
     '  単剤評価/元画像/{薬剤名}_{表|裏}_{通し番号3桁}.jpg , 単剤評価/labels.json   1枚に1薬剤だけの評価用。切り出しは作らない',
     '',
     '薬剤名は一覧の表記そのまま（「/」などファイル名に使えない文字は全角に置換）。一覧に無い名前は「【一覧外】名前」。',
@@ -278,17 +293,21 @@ function purposePath_(purpose) { return purpose; }
 function imagePath_(purpose, name) { return purpose + '/' + DIR_IMAGES + '/' + name; }
 function cropPath_(name) { return PURPOSE_LEARN + '/' + DIR_CROPS + '/' + name; }
 
-/** 用途のフォルダ（元画像、学習用は切り出しも）。無ければ作る。ID は 6 時間キャッシュ */
+/** 用途のフォルダ（元画像、学習用は切り出し、複数評価は枠つきも）。無ければ作る。ID は 6 時間キャッシュ */
 function purposeDirs_(props, purpose) {
   purpose = checkPurpose_(purpose);
   var cache = CacheService.getScriptCache();
-  var key = 'pd:' + purpose;
+  var key = 'pd2:' + purpose;
   var hit = cache.get(key);
   if (hit) {
     try {
       var o = JSON.parse(hit);
-      var r = { dir: DriveApp.getFolderById(o.dir), images: DriveApp.getFolderById(o.images), crops: o.crops ? DriveApp.getFolderById(o.crops) : null };
-      if (!(r.dir.isTrashed && r.dir.isTrashed()) && !(r.images.isTrashed && r.images.isTrashed()) && !(r.crops && r.crops.isTrashed && r.crops.isTrashed())) return r;
+      var r = {
+        dir: DriveApp.getFolderById(o.dir), images: DriveApp.getFolderById(o.images),
+        crops: o.crops ? DriveApp.getFolderById(o.crops) : null, annot: o.annot ? DriveApp.getFolderById(o.annot) : null
+      };
+      if (!(r.dir.isTrashed && r.dir.isTrashed()) && !(r.images.isTrashed && r.images.isTrashed()) &&
+          !(r.crops && r.crops.isTrashed && r.crops.isTrashed()) && !(r.annot && r.annot.isTrashed && r.annot.isTrashed())) return r;
     } catch (ex) { /* 作り直す */ }
   }
   return withLock_(function () {
@@ -296,8 +315,9 @@ function purposeDirs_(props, purpose) {
     var dir = childFolder_(root, purpose);
     var images = childFolder_(dir, DIR_IMAGES);
     var crops = purpose === PURPOSE_LEARN ? childFolder_(dir, DIR_CROPS) : null;
-    cache.put(key, JSON.stringify({ dir: dir.getId(), images: images.getId(), crops: crops ? crops.getId() : null }), 21600);
-    return { dir: dir, images: images, crops: crops };
+    var annot = purpose === PURPOSE_MULTI ? childFolder_(dir, DIR_ANNOT) : null;
+    cache.put(key, JSON.stringify({ dir: dir.getId(), images: images.getId(), crops: crops ? crops.getId() : null, annot: annot ? annot.getId() : null }), 21600);
+    return { dir: dir, images: images, crops: crops, annot: annot };
   });
 }
 
@@ -468,6 +488,22 @@ function placeImage_(pd, purpose, photoId, entry, prev) {
   throw err_('bad_request', '写真がまだ届いていません（届いてから正解を保存します）。');
 }
 
+/**
+ * 複数評価の件に、枠つき画像の記録（annot_file・annot_drive_id・annot_labeled_at・annot_status）を入れる。
+ * 保存し直しのとき、前の件の drive_id・labeled_at を引き継ぐ。annot_status は GAS が決める:
+ *   sent = 前の件の枠つきが、この版の正解（labeled_at が同じ）から作られたもの／ pending = まだ（作成中・送信待ち。古い画像が残っていることもある）／
+ *   skipped_*（アプリが「端末に画像が無い」「描画に失敗」と知らせたとき。PC の道具で補う）
+ */
+function applyAnnotFields_(entry, prev) {
+  var skip = (typeof entry.annot_status === 'string' && entry.annot_status.indexOf('skipped') === 0) ? entry.annot_status : null;
+  var id = prev && prev.annot_drive_id ? prev.annot_drive_id : null;
+  var at = prev && prev.annot_labeled_at ? prev.annot_labeled_at : null;
+  entry.annot_file = annotRel_(entry.photo_id);
+  entry.annot_drive_id = id;
+  entry.annot_labeled_at = at;
+  entry.annot_status = skip || ((id && at && at === entry.labeled_at) ? 'sent' : 'pending');
+}
+
 function saveLabel_(props, body) {
   var purpose = checkPurpose_(body.purpose);
   var photoId = checkPhotoId_(body.photoId);
@@ -486,6 +522,7 @@ function saveLabel_(props, body) {
     var fresh = readLabels_(file, purpose);        // 採番（assignName_）が labels.json の numbering を更新したので、読み直して引き継ぐ
     if (fresh.numbering) data.numbering = fresh.numbering;
     entry.image = placed.path;
+    if (purpose === PURPOSE_MULTI) applyAnnotFields_(entry, idx >= 0 ? data.photos[idx] : null);
     entry.drive = { image_id: placed.file ? placed.file.getId() : null, json_size: utf8Len_(text), saved_at: nowIso_() };
     if (idx >= 0) data.photos[idx] = entry; else data.photos.push(entry);
     writeLabels_(file, data, purpose);
@@ -751,6 +788,111 @@ function trashCropIds_(pd, ids) {
   return { trashed: trashed, rejected: rejected };
 }
 
+// ---------------------------------------------------------------- 枠つき画像（複数評価/枠つき/。v1.5.0）
+
+function checkAnnotPurpose_(body) {
+  var purpose = checkPurpose_(body.purpose);
+  if (purpose !== PURPOSE_MULTI) throw err_('bad_request', '枠つき画像を作るのは複数評価だけです。');
+  return purpose;
+}
+function annotName_(photoId) { return photoId + '.jpg'; }
+function annotRel_(photoId) { return PURPOSE_MULTI + '/' + DIR_ANNOT + '/' + annotName_(photoId); }
+
+/** 送り先を作る。同じ名前（同じ写真の古い枠つき）はごみ箱へ送って、新しいものに置き換える */
+function createAnnotUpload_(props, body) {
+  checkAnnotPurpose_(body);
+  var pd = purposeDirs_(props, PURPOSE_MULTI);
+  var photoId = checkPhotoId_(body.photoId);
+  var size = checkSize_(body.size);
+  var origin = checkOrigin_(body.origin);
+  trashSameName_(pd.annot, annotName_(photoId));
+  var uri = openResumable_(pd.annot.getId(), annotName_(photoId), size, 'image/jpeg', origin, ANNOT_MARK);
+  return { uri: uri, annotFile: annotRel_(photoId) };
+}
+
+function uploadAnnotBase64_(props, body) {
+  checkAnnotPurpose_(body);
+  var photoId = checkPhotoId_(body.photoId);
+  var offset = Math.floor(Number(body.offset));
+  var folder = offset === 0 ? purposeDirs_(props, PURPOSE_MULTI).annot : null;     // 続きのかけらは、送り先を記憶（キャッシュ）から取る
+  var r = relay_(body, { key: 'upa:' + photoId, folder: folder, name: annotName_(photoId), mime: 'image/jpeg', description: ANNOT_MARK, replaceAlways: true });
+  r.annotFile = annotRel_(photoId);
+  return r;
+}
+
+function verifyAnnot_(props, body) {
+  checkAnnotPurpose_(body);
+  var pd = purposeDirs_(props, PURPOSE_MULTI);
+  var photoId = checkPhotoId_(body.photoId);
+  var files = findFiles_(pd.annot, annotName_(photoId));
+  if (!files.length) return { exists: false, size: 0, count: 0, annotFile: annotRel_(photoId) };
+  var best = files[0];
+  for (var i = 1; i < files.length; i++) if (files[i].getLastUpdated() > best.getLastUpdated()) best = files[i];
+  return { exists: true, size: best.getSize(), count: files.length, fileId: best.getId(), annotFile: annotRel_(photoId) };
+}
+
+/** 届いた枠つき画像を、labels.json のその写真の件に記録する。body: photoId, labeledAt（この枠つきを作った版の正解の labeled_at）, size */
+function finishAnnot_(props, body) {
+  checkAnnotPurpose_(body);
+  var pd = purposeDirs_(props, PURPOSE_MULTI);
+  var photoId = checkPhotoId_(body.photoId);
+  var labeledAt = String(body.labeledAt || '');
+  if (!labeledAt) throw err_('bad_request', 'labeledAt がありません。');
+  return withLock_(function () {
+    var files = findFiles_(pd.annot, annotName_(photoId));
+    if (!files.length) throw err_('bad_request', '枠つき画像がまだ届いていません。');
+    var f = files[0];
+    for (var i = 1; i < files.length; i++) if (files[i].getLastUpdated() > f.getLastUpdated()) f = files[i];
+    if (body.size != null && f.getSize() !== Number(body.size)) throw err_('bad_request', '枠つき画像の大きさが合いません。');
+    var file = labelsFile_(pd, PURPOSE_MULTI);
+    var data = readLabels_(file, PURPOSE_MULTI);
+    var idx = indexOfPhoto_(data, photoId);
+    if (idx < 0) throw err_('bad_request', 'labels.json にこの写真の正解がまだありません（正解を送ってから記録します）。');
+    var e = data.photos[idx];
+    e.annot_file = annotRel_(photoId);
+    e.annot_drive_id = f.getId();
+    e.annot_labeled_at = labeledAt;
+    e.annot_status = (e.labeled_at === labeledAt) ? 'sent' : 'pending';       // 古い版の正解から作った枠つきなら、まだ pending（新しい版のものが続けて届く）
+    writeLabels_(file, data, PURPOSE_MULTI);
+    return { fileId: f.getId(), annotFile: annotRel_(photoId), status: e.annot_status };
+  });
+}
+
+/** 写真の枠つき画像をごみ箱へ（用途を複数評価から直したとき）。説明欄の印があり、枠つきフォルダの配下にあるものだけ。戻り値: ごみ箱へ送った数 */
+function trashAnnot_(pd, photoId, entry) {
+  var n = 0, done = {};
+  var cands = findFiles_(pd.annot, annotName_(photoId));
+  if (entry && entry.annot_drive_id) { var f0 = getFileSafe_(entry.annot_drive_id); if (f0) cands.push(f0); }
+  cands.forEach(function (f) {
+    var id = f.getId();
+    if (done[id]) return;
+    done[id] = true;
+    var mark = '';
+    try { mark = f.getDescription() || ''; } catch (ex) { mark = ''; }
+    if (mark !== ANNOT_MARK || !isUnder_(f, pd.annot.getId())) return;
+    f.setTrashed(true);
+    n++;
+  });
+  return n;
+}
+
+/** 用途の labels.json の要約（読むだけ）。写真IDごとに、正解の中身（物体の名前・枠・面・フル/断片）と枠つきの記録を返す */
+function listLabels_(props, body) {
+  var purpose = checkPurpose_(body.purpose);
+  var pd = purposeDirs_(props, purpose);
+  var data = readLabels_(labelsFile_(pd, purpose), purpose);
+  return {
+    purpose: purpose, photoCount: data.photos.length,
+    photos: data.photos.map(function (e) {
+      return {
+        photo_id: e.photo_id, image: e.image, width: e.width, height: e.height, labeled_at: e.labeled_at, captured_at: e.captured_at,
+        objects: (e.objects || []).map(function (o) { return { index: o.index, name: o.name, bbox_xyxy: o.bbox_xyxy, side: o.side, form: o.form }; }),
+        annot_file: e.annot_file || null, annot_drive_id: e.annot_drive_id || null, annot_status: e.annot_status || null, annot_labeled_at: e.annot_labeled_at || null
+      };
+    })
+  };
+}
+
 // ---------------------------------------------------------------- 用途の付け替え（v1.4.0）
 
 /**
@@ -783,6 +925,9 @@ function movePhoto_(props, body) {
     }
     var trashed = [];
     if (cropIds.length) trashed = trashCropIds_(purposeDirs_(props, PURPOSE_LEARN), Array.from(new Set(cropIds))).trashed;
+    // 1b. 枠つき画像（複数評価から出すとき。印と配下を確かめたものだけ）
+    var annotTrashed = 0;
+    if (from === PURPOSE_MULTI && pdFrom.annot) annotTrashed = trashAnnot_(pdFrom, photoId, entry);
     // 2. 元画像
     var img = findFiles_(pdFrom.images, photoId + '.jpg')[0] || null;
     if (!img && entry && entry.drive) img = getFileSafe_(entry.drive.image_id);
@@ -803,7 +948,7 @@ function movePhoto_(props, body) {
       writeLabels_(file, data, from);
       removed = true;
     }
-    return { imageFound: imageFound, entryRemoved: removed, trashed: trashed.length };
+    return { imageFound: imageFound, entryRemoved: removed, trashed: trashed.length, annotTrashed: annotTrashed };
   });
 }
 

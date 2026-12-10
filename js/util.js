@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var PTP = (window.PTP = window.PTP || {});
-  PTP.VERSION = '1.6.0';
+  PTP.VERSION = '1.7.0';
 
   function pad(n, w) {
     var s = String(n);

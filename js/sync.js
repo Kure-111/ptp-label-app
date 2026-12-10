@@ -7,8 +7,8 @@
 
   var CHUNK_B = 4 * 1024 * 1024;          // 256KiB の倍数（方式B）
   var CHUNK_A = 6 * 256 * 1024;           // 1.5MiB（方式A。base64 で約2MB）
-  var running = { image: false, label: false, move: false, crop: 0 };
-  var busyPhoto = { image: null, label: null };   // いま送っている写真（用途の付け替えは、送信が終わってから行う）
+  var running = { image: false, label: false, move: false, annot: false, crop: 0 };
+  var busyPhoto = { image: null, label: null, annot: null };   // いま送っている写真（用途の付け替えは、送信が終わってから行う）
   var inFlightCrops = new Set();          // 並列送信中の切り出し key
   var trashingPhotos = new Set();         // trashStep 実行中の photoId
   var progress = { photoId: null, ratio: 0 };
@@ -37,6 +37,12 @@
   function cropTrashOf(p) { return U.hasCrops(p.purpose) ? (p.cropTrash || []) : []; }
   function cropsLeft(p) { return cropsOf(p).filter(function (c) { return !cropTerminal(c); }).length; }
   function cropsWork(p) { return cropsLeft(p) > 0 || cropTrashOf(p).length > 0; }
+  // ---- 枠つき画像（複数評価だけ。設計書 §20）。p.annot = {labelVersion, labeledAt, state: building|queued|uploading|sent|verified|skipped, status, driveId, ...}
+  function annotOf(p) { return (U.normPurpose(p.purpose) === '複数評価' && p.annot) ? p.annot : null; }
+  function annotTerminal(a) { return a.state === 'verified' || a.state === 'skipped'; }
+  function annotLeft(p) { var a = annotOf(p); return (a && !annotTerminal(a)) ? 1 : 0; }
+  /** 枠つきを作れなかった（端末に画像が無い・描画の失敗）ときの印。正解JSONに載せて、PC で補う目印にする */
+  function annotSkipSig(p) { var a = annotOf(p); return (a && a.state === 'skipped') ? a.status : ''; }
   /** 廃止された用途（未定 など）の写真は、送らずに端末に保留する */
   function held(p) { return U.isRetiredPurpose(p.purpose); }
   /** 用途がまだ無い写真（撮ったあと、保存して用途を選ぶまで）は、送らずに待つ */
@@ -48,6 +54,7 @@
   function labelPending(p) {
     if (!p.label || held(p)) return false;
     if (p.labelVersion > p.labelSentVersion) return true;
+    if (annotSkipSig(p) !== (p.labelSentAnnotSig || '')) return true;
     if (!U.hasCrops(p.purpose)) return false;
     return cropsLeft(p) === 0 && cropTrashOf(p).length === 0 && cropSig(p) !== p.labelSentCropSig;
   }
@@ -76,7 +83,7 @@
       ob.note = o.note || '';
       return ob;
     });
-    return {
+    var j = {
       schema_version: 2,
       image: U.imagePath(p.purpose, p.photoId),     // 単剤評価は GAS が 薬剤名_面_番号.jpg に改名して書き換える
       width: p.width,
@@ -102,6 +109,9 @@
       app_version: PTP.VERSION,
       objects: objects
     };
+    // 枠つき画像の記録（annot_file・annot_drive_id・annot_status）は GAS が書く。アプリは「作れなかった」ときだけ知らせる
+    if (annotSkipSig(p)) j.annot_status = annotSkipSig(p);
+    return j;
   }
 
   // ------------------------------------------------------------ セッション（端末内だけ）
@@ -306,7 +316,7 @@
    */
   function sweepOne(p) {
     if (p.img.state === 'verified' && !p.blobDeleted && settings.get().autoDelete &&
-        p.label && cropsLeft(p) === 0 && !labelPending(p)) {
+        p.label && cropsLeft(p) === 0 && !labelPending(p) && !(annotOf(p) && annotOf(p).state === 'building')) {
       return store.deleteBlob(p.photoId).then(function () {
         p.blobDeleted = true;
         return store.savePhoto(p);
@@ -401,7 +411,7 @@
 
   // ------------------------------------------------------------ 正解 JSON・セッション
   function processLabel(p) {
-    var sess, text, ver = p.labelVersion, sig = cropSig(p), purpose = U.normPurpose(p.purpose);
+    var sess, text, ver = p.labelVersion, sig = cropSig(p), asig = annotSkipSig(p), purpose = U.normPurpose(p.purpose);
     return ensureRemote(p.sessionKey).then(function (s) {
       sess = s;
       text = JSON.stringify(buildLabelJson(p, sess), null, 2);
@@ -412,10 +422,71 @@
       if (!v.exists || Number(v.size) !== U.utf8Len(text)) throw mkErr('server', '正解JSONの到着確認で大きさが合いませんでした。');
       p.labelSentVersion = ver;
       p.labelSentCropSig = sig;
+      p.labelSentAnnotSig = asig;
       p.labelState = (p.labelVersion === ver) ? 'verified' : 'pending';
       p.labelErr = null;
       return store.savePhoto(p).then(function () { return sweepOne(p); });
     });
+  }
+
+  // ------------------------------------------------------------ 枠つき画像（複数評価）
+  /** 送るのは、写真 → 正解JSON のあと。この版の正解JSONが届いてから。送信の窓口は写真・切り出しと同じ（sendBlob） */
+  function annotTarget(p, a) {
+    return {
+      u: a,
+      save: function () { return store.savePhoto(p); },
+      create: function (total) {
+        return api.call('createAnnotUpload', { purpose: '複数評価', photoId: p.photoId, size: total, origin: location.origin });
+      },
+      callA: function (start, total, data) {
+        return api.call('uploadAnnotBase64', { purpose: '複数評価', photoId: p.photoId, total: total, offset: start, data: data }, { timeoutMs: 120000 });
+      },
+      progress: function () { emitSoon(); }
+    };
+  }
+
+  /** 枠つき画像の blob を、ドライブの 複数評価/枠つき/ へ送る（backfill の道具も使う）。戻り値: {fileId, annotFile, size} */
+  function sendAnnotBlob(photoId, blob, labeledAt, u) {
+    var T = {
+      u: u,
+      save: function () { return Promise.resolve(); },
+      create: function (total) { return api.call('createAnnotUpload', { purpose: '複数評価', photoId: photoId, size: total, origin: location.origin }); },
+      callA: function (start, total, data) { return api.call('uploadAnnotBase64', { purpose: '複数評価', photoId: photoId, total: total, offset: start, data: data }, { timeoutMs: 120000 }); },
+      progress: function () {}
+    };
+    return sendBlob(T, blob).then(function () {
+      return api.call('verifyAnnot', { purpose: '複数評価', photoId: photoId });
+    }).then(function (v) {
+      if (!(v.exists && Number(v.size) === blob.size)) { u.state = 'queued'; u.uri = null; u.offset = 0; throw mkErr('server', '枠つき画像の到着確認で大きさが合いませんでした。送り直します。'); }
+      return api.call('finishAnnot', { purpose: '複数評価', photoId: photoId, labeledAt: labeledAt, size: blob.size });
+    });
+  }
+
+  function processAnnot(p) {
+    var a = p.annot, T;
+    return store.getAnnot(p.photoId).then(function (blob) {
+      if (!blob) {
+        a.state = 'building'; a.uri = null; a.offset = 0;       // 端末内の枠つきが無い: 作り直す
+        return store.savePhoto(p).then(function () { if (PTP.annot) PTP.annot.enqueueBuild(p.photoId); });
+      }
+      T = annotTarget(p, a);
+      var step = a.state === 'sent' ? Promise.resolve() : sendBlob(T, blob);
+      return step.then(function () {
+        return api.call('verifyAnnot', { purpose: '複数評価', photoId: p.photoId });
+      }).then(function (v) {
+        if (!(v.exists && Number(v.size) === blob.size)) {
+          a.state = 'queued'; a.uri = null; a.offset = 0;
+          return store.savePhoto(p).then(function () { throw mkErr('server', '枠つき画像の到着確認で大きさが合いませんでした。送り直します。'); });
+        }
+        return api.call('finishAnnot', { purpose: '複数評価', photoId: p.photoId, labeledAt: a.labeledAt, size: blob.size });
+      }).then(function (r) {
+        if (p.annot !== a) return null;          // 送っている間に再保存・用途の直しで不要になった。ドライブ側は次の保存か movePhoto が整える
+        a.state = 'verified'; a.status = 'sent'; a.driveId = r.fileId || null; a.file = r.annotFile || null; a.err = null;
+        a.uri = null; a.offset = 0;
+        p.annotErr = null;
+        return store.deleteAnnot(p.photoId).then(function () { return store.savePhoto(p); });
+      });
+    }).then(function () { return sweepOne(p); });
   }
 
   // ------------------------------------------------------------ 順番決め・ループ
@@ -450,11 +521,18 @@
     }
     return null;
   }
+  function pickAnnot() {
+    return oldestFirst().find(function (p) {
+      var a = annotOf(p);
+      return a && !held(p) && !p.relocate && (a.state === 'queued' || a.state === 'uploading' || a.state === 'sent') &&
+        a.labelVersion === p.labelVersion && p.label && p.img.state === 'verified' && p.labelSentVersion >= p.labelVersion && ready(p.annotErr);
+    }) || null;
+  }
   /** 用途を直した写真で、ドライブ側にすでにあるもの（写真・正解・切り出し）を、古い用途から新しい用途へ移す。送信中の写真は待つ */
   function pickMove() {
     return oldestFirst().find(function (p) {
       if (!p.relocate || held(p) || !ready(p.moveErr)) return false;
-      if (busyPhoto.image === p.photoId || busyPhoto.label === p.photoId || trashingPhotos.has(p.photoId)) return false;
+      if (busyPhoto.image === p.photoId || busyPhoto.label === p.photoId || busyPhoto.annot === p.photoId || trashingPhotos.has(p.photoId)) return false;
       var pre = p.photoId + '#';
       var busyCrop = false;
       inFlightCrops.forEach(function (k) { if (k.indexOf(pre) === 0) busyCrop = true; });
@@ -532,32 +610,33 @@
     if (running[kind]) return;
     if (!settings.configured() || blocked) return;
     if (navigator.onLine === false) return;
-    var task = kind === 'image' ? pickImage() : kind === 'label' ? pickLabel() : pickMove();
+    var task = kind === 'image' ? pickImage() : kind === 'label' ? pickLabel() : kind === 'annot' ? pickAnnot() : pickMove();
     if (!task) return;
     running[kind] = true;
-    if (kind === 'image' || kind === 'label') busyPhoto[kind] = task.photoId;
+    if (kind === 'image' || kind === 'label' || kind === 'annot') busyPhoto[kind] = task.photoId;
     var run, field, save;
     if (kind === 'image') { run = processImage; field = 'err'; save = store.savePhoto; }
     else if (kind === 'label') { run = processLabel; field = 'labelErr'; save = store.savePhoto; }
+    else if (kind === 'annot') { run = processAnnot; field = 'annotErr'; save = store.savePhoto; }
     else { run = processMove; field = 'moveErr'; save = store.savePhoto; }
     run(task).then(null, function (e) {
       if (kind === 'image' && progress.photoId === task.photoId) progress.photoId = null;
       return handleError(task, field, e, save);
     }).then(function () {
       running[kind] = false;
-      if (kind === 'image' || kind === 'label') busyPhoto[kind] = null;
+      if (kind === 'image' || kind === 'label' || kind === 'annot') busyPhoto[kind] = null;
       PTP.emit('sync', {});
-      if (kind === 'image' || kind === 'label') pump('move');
+      if (kind === 'image' || kind === 'label' || kind === 'annot') pump('move');
       pump(kind);
-      if (kind === 'move') { pump('image'); pump('label'); pump('crop'); }
+      if (kind === 'move') { pump('image'); pump('label'); pump('crop'); pump('annot'); }
       // ステージ間の即時ハンドオフ（20秒タイマー待ちを解消）:
       // 写真完了 → 正解 JSON を即開始 / 正解 JSON 完了 → 切り出しを即開始
       if (kind === 'image') pump('label');
-      else if (kind === 'label') pump('crop');
+      else if (kind === 'label') { pump('crop'); pump('annot'); }
       scheduleNext();
     }, function () {
       running[kind] = false;
-      if (kind === 'image' || kind === 'label') busyPhoto[kind] = null;
+      if (kind === 'image' || kind === 'label' || kind === 'annot') busyPhoto[kind] = null;
     });
   }
 
@@ -569,6 +648,7 @@
       if (p.labelErr && labelPending(p)) t = Math.min(t, p.labelErr.nextAt);
       if (p.cropErr && cropsWork(p)) t = Math.min(t, p.cropErr.nextAt);
       if (p.moveErr && p.relocate) t = Math.min(t, p.moveErr.nextAt);
+      if (p.annotErr && annotLeft(p)) t = Math.min(t, p.annotErr.nextAt);
     });
     if (t !== Infinity) {
       timer = setTimeout(kick, Math.max(500, t - now() + 100));
@@ -583,6 +663,7 @@
         if (p.labelErr) p.labelErr.nextAt = 0;
         if (p.cropErr) p.cropErr.nextAt = 0;
         if (p.moveErr) p.moveErr.nextAt = 0;
+        if (p.annotErr) p.annotErr.nextAt = 0;
       });
       if (blocked && blocked.kind !== 'auth') blocked = null;
     }
@@ -592,7 +673,11 @@
         if (cropsOf(p).some(function (c) { return c.state === 'building'; })) PTP.crops.enqueueBuild(p.photoId);
       });
     }
-    pump('move'); pump('image'); pump('label'); pump('crop');
+    // 未作成（state='building'）の枠つき画像があれば裏で順次作成する
+    if (PTP.annot && PTP.annot.enqueueBuild) {
+      oldestFirst().forEach(function (p) { if (annotOf(p) && annotOf(p).state === 'building') PTP.annot.enqueueBuild(p.photoId); });
+    }
+    pump('move'); pump('image'); pump('label'); pump('crop'); pump('annot');
     sweep();
     PTP.emit('sync', {});
   }
@@ -604,13 +689,14 @@
     var lp = labelPending(p);
     var cl = cropsLeft(p) + (cropTrashOf(p).length ? 1 : 0);
     var mv = !!p.relocate;       // 用途を直したので、ドライブ側を移すのが残っている
-    return { imgOk: imgOk, labelPending: lp, cropsLeft: cl, relocate: mv, waiting: waiting(p), unsent: !imgOk || lp || cl > 0 || mv, failed: !!(p.err || p.labelErr || p.cropErr || p.moveErr) };
+    var al = annotLeft(p);       // 枠つき画像（複数評価）が未送信
+    return { imgOk: imgOk, labelPending: lp, cropsLeft: cl, annotLeft: al, relocate: mv, waiting: waiting(p), unsent: !imgOk || lp || cl > 0 || al > 0 || mv, failed: !!(p.err || p.labelErr || p.cropErr || p.moveErr || p.annotErr) };
   }
 
   function summary() {
     var photos = store.photos();
     var sent = 0, unsent = 0, imgPending = 0, labelsPending = 0, cropsPending = 0, cropsTotal = 0, cropsDone = 0, cropsSkipped = 0;
-    var failed = 0, bytesTotal = 0, bytesSent = 0, held = 0;
+    var failed = 0, bytesTotal = 0, bytesSent = 0, held = 0, annotPending = 0, annotTotal = 0, annotDone = 0, annotSkipped = 0;
     photos.forEach(function (p) {
       var st = photoState(p);
       if (st.held) { held++; return; }
@@ -623,6 +709,9 @@
       }
       if (st.labelPending) labelsPending++;
       cropsPending += st.cropsLeft;
+      annotPending += st.annotLeft || 0;
+      var an = annotOf(p);
+      if (an) { annotTotal++; if (an.state === 'verified') annotDone++; else if (an.state === 'skipped') annotSkipped++; }
       cropsOf(p).forEach(function (c) {
         cropsTotal++;
         if (c.state === 'verified') cropsDone++;
@@ -633,6 +722,7 @@
     return {
       photos: photos.length, sent: sent, pending: imgPending, imgPending: imgPending, labelsPending: labelsPending,
       cropsPending: cropsPending, cropsTotal: cropsTotal, cropsDone: cropsDone, cropsSkipped: cropsSkipped, failed: failed,
+      annotPending: annotPending, annotTotal: annotTotal, annotDone: annotDone, annotSkipped: annotSkipped,
       bytesTotal: bytesTotal, bytesSent: bytesSent,
       held: held,                                      // 廃止された用途（未定 など）で送らずに保留している写真の枚数
       unsent: unsent,                                  // 未送信の「写真の枚数」（写真・正解・切り出しのどれかが残っている写真）
@@ -651,6 +741,6 @@
   PTP.sync = {
     markAuthBlocked: function (msg) { blocked = { kind: 'auth', message: msg || '' }; PTP.emit('sync', {}); },
     kick: kick, summary: summary, buildLabelJson: buildLabelJson, ensureRemote: ensureRemote,
-    photoState: photoState, cropStatusOf: cropStatusOf, cropsOf: cropsOf
+    photoState: photoState, cropStatusOf: cropStatusOf, cropsOf: cropsOf, annotOf: annotOf, sendAnnotBlob: sendAnnotBlob
   };
 })();
