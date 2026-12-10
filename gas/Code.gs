@@ -1,8 +1,8 @@
 /**
- * 薬剤部撮影アプリ  GAS 側（API だけ。画面は GitHub Pages から配信する）  v1.3.0
+ * 薬剤部撮影アプリ  GAS 側（API だけ。画面は GitHub Pages から配信する）  v1.4.0
  *
  * - doPost に text/plain の JSON を受け取る（CORS の事前確認を避けるため）。
- *     {"action":"...", "pass":"合言葉", "appVersion":"1.5.0", ...}
+ *     {"action":"...", "pass":"合言葉", "appVersion":"1.6.0", ...}
  * - 返り値は常に JSON。 {"ok":true, ...} または {"ok":false, "error":"auth|locked|app_outdated|bad_request|server", "message":"..."}
  * - 合言葉とルートフォルダ ID は Script Properties（コードには書かない）:
  *     PASSPHRASE     : 合言葉
@@ -24,13 +24,14 @@
  *   createCropUpload      方式B: 切り出し PNG の送り先を発行（学習用/切り出し/。通し番号はここで振る）
  *   uploadCropBase64      方式A: 切り出し PNG を base64 のかけらで中継
  *   verifyCrop            切り出しの到着確認（存在・大きさ・ファイルID）
+ *   movePhoto             用途を直した写真を、古い用途から外す（写真を新しい用途の元画像へ移し、古い正解と切り出しを消す）。新しい用途の正解は、このあと saveLabel で入れる
  *   trashFiles            古い切り出しをゴミ箱へ（このアプリが作った 学習用/切り出し/ 配下のファイルだけ）
  *
  * エディタから手動で実行する関数: 初期設定 / 移行の下見 / 旧構造から移行
  */
 
-var VERSION = '1.3.0';
-var MIN_APP_VERSION = '1.5.0';
+var VERSION = '1.4.0';
+var MIN_APP_VERSION = '1.6.0';
 var ROOT_NAME = 'PTP撮影データ';
 var DIR_IMAGES = '元画像';
 var DIR_CROPS = '切り出し';        // 学習用だけにある
@@ -86,7 +87,8 @@ var HANDLERS_ = {
   createCropUpload: createCropUpload_,
   uploadCropBase64: uploadCropBase64_,
   verifyCrop: verifyCrop_,
-  trashFiles: trashFiles_
+  trashFiles: trashFiles_,
+  movePhoto: movePhoto_
 };
 
 function json_(obj) {
@@ -729,7 +731,11 @@ function isUnder_(file, folderId) {
 function trashFiles_(props, body) {
   var ids = body.ids;
   if (!Array.isArray(ids) || ids.length > 100) throw err_('bad_request', 'ids は100個までの配列にしてください。');
-  var pd = purposeDirs_(props, PURPOSE_LEARN);
+  return trashCropIds_(purposeDirs_(props, PURPOSE_LEARN), ids);
+}
+
+/** 切り出しのファイルID群をゴミ箱へ（印と配下を確かめたものだけ）。trashFiles と movePhoto が使う */
+function trashCropIds_(pd, ids) {
   var trashed = [], rejected = [];
   ids.forEach(function (raw) {
     var id = String(raw);
@@ -743,6 +749,62 @@ function trashFiles_(props, body) {
     trashed.push(id);
   });
   return { trashed: trashed, rejected: rejected };
+}
+
+// ---------------------------------------------------------------- 用途の付け替え（v1.4.0）
+
+/**
+ * 写真1枚の用途を、from から to へ直す前半。body: photoId, fromPurpose, toPurpose, trashIds(省略可)
+ *  1. 古い切り出し（古い正解に載っている crop_drive_id と、アプリが知っている trashIds。どちらも切り出しの印がある物だけ）をゴミ箱へ
+ *  2. 元画像を to/元画像/{写真ID}.jpg へ移す（from の中を、写真ID.jpg か古い正解のファイルIDから探す。単剤評価の 薬剤名_面_番号 も写真ID.jpg に戻す）
+ *  3. from/labels.json から、その写真の件を消す
+ * 新しい用途の正解は、アプリがこのあと saveLabel で入れる（単剤評価は、そのとき薬剤名_面_番号 に改名する）。
+ * 途中で止まっても、もう一度呼べば続きから進む（移し済み・消し済みでも壊れない）。
+ * 応答: {imageFound, entryRemoved, trashed}
+ */
+function movePhoto_(props, body) {
+  var from = checkPurpose_(body.fromPurpose);
+  var to = checkPurpose_(body.toPurpose);
+  if (from === to) throw err_('bad_request', '移し元と移し先が同じです。');
+  var photoId = checkPhotoId_(body.photoId);
+  var ids = Array.isArray(body.trashIds) ? body.trashIds : [];
+  if (ids.length > 100) throw err_('bad_request', 'trashIds は100個までにしてください。');
+  var pdFrom = purposeDirs_(props, from);
+  var pdTo = purposeDirs_(props, to);
+  return withLock_(function () {
+    var file = labelsFile_(pdFrom, from);
+    var data = readLabels_(file, from);
+    var idx = indexOfPhoto_(data, photoId);
+    var entry = idx >= 0 ? data.photos[idx] : null;
+    // 1. 古い切り出し
+    var cropIds = ids.map(String);
+    if (entry && Array.isArray(entry.objects)) {
+      entry.objects.forEach(function (o) { if (o && o.crop_drive_id) cropIds.push(String(o.crop_drive_id)); });
+    }
+    var trashed = [];
+    if (cropIds.length) trashed = trashCropIds_(purposeDirs_(props, PURPOSE_LEARN), Array.from(new Set(cropIds))).trashed;
+    // 2. 元画像
+    var img = findFiles_(pdFrom.images, photoId + '.jpg')[0] || null;
+    if (!img && entry && entry.drive) img = getFileSafe_(entry.drive.image_id);
+    var imageFound = false;
+    if (img) {
+      var same = findFiles_(pdTo.images, photoId + '.jpg');
+      for (var i = 0; i < same.length; i++) if (same[i].getId() !== img.getId()) same[i].setTrashed(true);
+      img.moveTo(pdTo.images);
+      img.setName(photoId + '.jpg');
+      imageFound = true;
+    } else {
+      imageFound = findFiles_(pdTo.images, photoId + '.jpg').length > 0;     // 前回すでに移し終えていた
+    }
+    // 3. 古い正解の件
+    var removed = false;
+    if (idx >= 0) {
+      data.photos.splice(idx, 1);
+      writeLabels_(file, data, from);
+      removed = true;
+    }
+    return { imageFound: imageFound, entryRemoved: removed, trashed: trashed.length };
+  });
 }
 
 // ---------------------------------------------------------------- 到着確認

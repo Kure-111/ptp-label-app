@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var PTP = (window.PTP = window.PTP || {});
-  PTP.VERSION = '1.5.2';
+  PTP.VERSION = '1.6.0';
 
   function pad(n, w) {
     var s = String(n);
@@ -141,7 +141,7 @@
   var LEGACY_PURPOSES = { '評価用': '複数評価' };
   function normPurpose(p) { return Object.prototype.hasOwnProperty.call(LEGACY_PURPOSES, p) ? LEGACY_PURPOSES[p] : p; }
   /** 廃止された用途（未定 など）。端末内に残っていても送らず、保留にする */
-  function isRetiredPurpose(p) { return PURPOSE_LIST.indexOf(normPurpose(p)) < 0; }
+  function isRetiredPurpose(p) { return !!p && PURPOSE_LIST.indexOf(normPurpose(p)) < 0; }   // 用途がまだ無い（null。撮影後に保存で選ぶ）のは廃止ではない
   /** 切り出しを作る用途か（学習用だけ） */
   function hasCrops(p) { return normPurpose(p) === '学習用'; }
   /** 元画像の、ドライブのルートからの相対パス（正解JSONの image）。単剤評価の本当の名前（薬剤名_面_番号）は GAS が決めて書き換える */

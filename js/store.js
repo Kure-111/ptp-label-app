@@ -14,7 +14,7 @@
     learnedMethod: null,     // auto のとき、この GAS では A が必要と分かった場合に 'A'
     learnedFor: '',          // learnedMethod を学んだ GAS URL
     bOkFor: '',              // 直接 PUT が一度でも通った GAS URL（通信断を CORS と取り違えないため）
-    deviceId: '', activeSession: null, recent: [], lastForm: 'フル', lastSide: '表', lastLabels: []
+    deviceId: '', activeSession: null, recent: [], lastForm: 'フル', lastSide: '表', lastLabels: [], lastPurpose: null
   };
   var cache = null;
   function load() {
@@ -114,13 +114,18 @@
         // 旧い用途名（評価用）で端末内に残っているデータは、複数評価 として扱う。
         // 切り出しのファイル名は GAS が通し番号を振って決める（v1.5.0）。旧構造の名前は捨てて、送るときに付け直す
         r[0].forEach(function (p) {
-          p.purpose = U.normPurpose(p.purpose);
+          p.purpose = p.purpose ? U.normPurpose(p.purpose) : null;   // v1.6.0: 撮影のときは用途が無い（保存で選ぶ）
+          // ドライブに何かを送った可能性がある用途（v1.6.0 の sentPurpose）。古い端末データは、送信の跡があればその用途とみなす
+          if (p.sentPurpose === undefined) {
+            var started = p.img && (p.img.state !== 'queued' || p.img.uri || p.img.offset);
+            p.sentPurpose = (p.purpose && !U.isRetiredPurpose(p.purpose) && (started || p.err || p.labelSentVersion >= 0)) ? p.purpose : null;
+          }
           (p.crops || []).forEach(function (c) { c.file = U.normCropFile(c.file); });
           photos.set(p.photoId, p);
         });
         // セッション情報はドライブに送らなくなった（v1.5.0）。終えたセッションは「送信済み」として扱う
         r[1].forEach(function (s) {
-          s.purpose = U.normPurpose(s.purpose);
+          s.purpose = s.purpose ? U.normPurpose(s.purpose) : null;
           if (s.endedAt) s.endSent = true;
           if (!s.remoteId) s.remoteId = s.startedAt ? s.startedAt.replace(/[-:]/g, '').replace('T', '_').slice(0, 15) : s.key;
           sessions.set(s.key, s);

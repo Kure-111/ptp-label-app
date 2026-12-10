@@ -17,7 +17,6 @@
   var DRUG_41_HTML = '';
   var currentTab = 'capture';
   var prevTab = 'capture';
-  var startForm = { purpose: null, drug: null };   // drug: 単剤評価で撮影前に選ぶ薬剤 {name, source, priority}
   var listFilter = 'active';  // 'active' | 'all' | sessionKey
   var listStateFilter = 'all'; // 'all' | 'unsent' | 'unlabeled' | 'failed'
   var thumbUrls = new Map();
@@ -175,6 +174,7 @@
   // ------------------------------------------------------------ 状態の文言
   function imgStatus(p) {
     if (sync.photoState(p).held) return { t: '保留（用途「' + p.purpose + '」は廃止）', c: 'warn' };
+    if (!p.purpose) return { t: '保存待ち（保存して用途を選ぶと送信）', c: '' };
     var s = sync.summary();
     if (p.img.state === 'verified') return { t: '到着確認済み ✓', c: 'ok' };
     if (s.current && s.current.photoId === p.photoId) return { t: '送信中 ' + Math.round(s.current.ratio * 100) + '%', c: 'busy' };
@@ -184,7 +184,7 @@
     return { t: '端末に保存済み', c: '' };
   }
   function labelStatus(p) {
-    if (!p.label) return { t: '正解 未入力', c: 'warn' };
+    if (!p.label) return { t: '正解 未保存', c: 'warn' };
     if (sync.photoState(p).held) return { t: '正解 保留', c: 'warn' };
     if (sync.photoState(p).labelPending) return p.labelErr ? { t: '正解 失敗・再試行待ち', c: 'err' } : { t: '正解 送信待ち', c: '' };
     return { t: '正解 到着確認済み ✓', c: 'ok' };
@@ -210,79 +210,48 @@
   // ------------------------------------------------------------ 撮影画面
   function renderCapture() {
     var v = $('view-capture');
-    var s = settings.get();
     var sess = activeSession();
     var html = '';
     if (!settings.configured()) {
       html += bannerHtml('warn', '<b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。<br>撮影とラベル付けはこの端末に貯まり、リンクを開くと自動で送ります。');
     }
-    if (!sess) {
-      html += '<div class="card"><h2>撮影を始める</h2><p class="sub">写真の用途を決めてから撮影します（あとから変えられません）。</p>';
-      html += '<label class="field" id="purpose-lbl">用途（必ず選ぶ）</label><div class="purposes" role="group" aria-labelledby="purpose-lbl">';
-      PURPOSES.forEach(function (p) {
-        var on = startForm.purpose === p.k;
-        html += '<button type="button" class="purpose' + (on ? ' on' : '') + '" data-purpose="' + p.k + '" aria-pressed="' + (on ? 'true' : 'false') + '">' + p.k + '<small>' + p.d + '</small></button>';
+    var list = sess ? photosOf(sess.key) : [];
+    var labeled = list.filter(function (p) { return p.label; }).length;
+    html += '<div class="card"><div class="sub">いまの撮影</div>';
+    if (sess) {
+      html += '<div class="row between"><div class="row" style="gap:18px"><div><b style="font-size:25px">' + list.length + '</b> <span class="sub">枚撮影</span></div><div><b style="font-size:25px">' + labeled + '</b> <span class="sub">枚保存済み</span></div></div><div class="sub mono">' + esc(sess.remoteId || '') + '</div></div>';
+    } else {
+      html += '<div style="font-size:17px;font-weight:700;margin-top:2px">撮影を始めましょう</div>';
+    }
+    html += '<p class="sub" style="margin:8px 0 0">撮ってから、枠と薬剤名をつけ、<b>保存するときに1枚ごとに用途</b>（複数評価・単剤評価・学習用）を選びます。写真は、保存してから送られます。</p></div>';
+    html += '<button id="btn-camera" class="btn primary block big cam-btn" type="button">' + ICO.cam + '<span>撮影する</span></button>';
+    html += '<div style="height:10px"></div><button id="btn-library" class="btn block" type="button">ライブラリから選ぶ</button>';
+    var unl = list.filter(function (p) { return !p.label; });
+    if (unl.length) {
+      html += bannerHtml('info', '保存していない写真が <b>' + unl.length + '</b> 枚あります（保存するまで送られません）。<br><a data-open="' + unl[0].photoId + '" role="button" tabindex="0">最初の1枚を開く ›</a>', 'margin-top:14px');
+    }
+    if (list.length) {
+      html += '<h3>最近の写真</h3><div class="thumbs" role="list">';
+      list.slice(0, 10).forEach(function (p) {
+        var lbl = shortId(p.photoId) + '、' + (p.label ? p.label.objects.length + '枠' : '保存前');
+        html += '<button type="button" class="t" data-open="' + p.photoId + '"' + bgStyle(p) + ' aria-label="' + esc(lbl) + '"><span class="mini" aria-hidden="true">' + (p.label ? p.label.objects.length + '枠' : '未') + '</span></button>';
       });
       html += '</div>';
-      html += '<div id="single-pick"' + (startForm.purpose === '単剤評価' ? '' : ' hidden') + '><label class="field">撮る薬剤（撮影前に1つ選びます）</label>' + pickDrugBtnHtml(startForm.drug) + '</div>';
-      html += '<div style="height:14px"></div><button id="btn-start" class="btn primary block big" type="button">撮影を始める</button></div>';
-      html += '<div class="sub" style="text-align:center">未送信の写真は、次に開いたとき自動で続きから送ります。<br><a class="link" data-go="how" role="button" tabindex="0">仕組みを見る ›</a></div>';
-    } else {
-      var list = photosOf(sess.key);
-      var labeled = list.filter(function (p) { return p.label; }).length;
-      var isSingle = sess.purpose === '単剤評価';
-      if (isSingle) {
-        var dcount = singleCount(sess, list);
-        html += '<div class="card single-card"><div class="sub">いまの撮影</div><div class="single-name">単剤評価：' + esc(sess.drug ? sess.drug.name : '（薬剤が未設定）') + '</div>';
-        html += '<div class="row between" style="margin-top:8px"><div><b style="font-size:25px">' + dcount + '</b> <span class="sub">枚（この薬剤）</span></div><button id="btn-change-drug" class="btn small" type="button">薬剤を変える</button></div></div>';
-      }
-      html += '<div class="card"><div class="row between"><div><div class="sub">いまの撮影</div><div style="font-size:21px;font-weight:800">' + esc(sess.purpose) + '</div></div>';
-      html += '<div style="text-align:right"><div class="sub mono">' + esc(sess.remoteId || '') + '</div></div></div>';
-      html += '<div class="row" style="margin-top:10px;gap:18px"><div><b style="font-size:25px">' + list.length + '</b> <span class="sub">枚撮影</span></div><div><b style="font-size:25px">' + labeled + '</b> <span class="sub">枚ラベル済み</span></div></div></div>';
-      html += '<button id="btn-camera" class="btn primary block big cam-btn" type="button">' + ICO.cam + '<span>撮影する</span></button>';
-      html += '<div style="height:10px"></div><button id="btn-library" class="btn block" type="button">ライブラリから選ぶ</button>';
-      var unl = list.filter(function (p) { return !p.label; });
-      if (unl.length) {
-        html += bannerHtml('info', 'ラベル未入力の写真が <b>' + unl.length + '</b> 枚あります。<br><a data-open="' + unl[0].photoId + '" role="button" tabindex="0">最初の1枚を開く ›</a>', 'margin-top:14px');
-      }
-      if (list.length) {
-        html += '<h3>最近の写真</h3><div class="thumbs" role="list">';
-        list.slice(0, 10).forEach(function (p) {
-          var lbl = shortId(p.photoId) + '、' + (p.label ? p.label.objects.length + '枠' : 'ラベル未入力');
-          html += '<button type="button" class="t" data-open="' + p.photoId + '"' + bgStyle(p) + ' aria-label="' + esc(lbl) + '"><span class="mini" aria-hidden="true">' + (p.label ? p.label.objects.length + '枠' : '未') + '</span></button>';
-        });
-        html += '</div>';
-      }
-      html += '<div style="height:16px"></div><button id="btn-end" class="btn block" type="button">この撮影を終える</button>';
     }
+    if (sess) html += '<div style="height:16px"></div><button id="btn-end" class="btn block" type="button">この撮影を終える</button>';
     v.innerHTML = html;
   }
 
-  function pickDrugBtnHtml(drug) {
-    return '<button id="btn-pick-drug" class="name-btn' + (drug ? '' : ' empty') + '" type="button"><span class="nm">' + (drug ? esc(drug.name) : '薬剤名を選ぶ') + '</span><span aria-hidden="true">›</span></button>';
-  }
-  /** いまの薬剤で撮った枚数 */
-  function singleCount(sess, list) {
-    if (!sess.drug) return 0;
-    return list.filter(function (p) { return p.single && p.single.name === sess.drug.name && p.single.source === sess.drug.source; }).length;
-  }
-
-  function startSession() {
-    if (!startForm.purpose) { toast('用途を選んでください'); return; }
-    if (startForm.purpose === '単剤評価' && !startForm.drug) { toast('撮る薬剤を選んでください'); return; }
+  /** 撮影の最初の1枚で、セッションを自動で作る（用途は持たない。用途は写真ごとに、保存で選ぶ） */
+  function newSession() {
     var now = new Date();
     var sess = {
-      key: 'c' + U.randHex(14), purpose: startForm.purpose, photographer: '',
+      key: 'c' + U.randHex(14), purpose: null, photographer: '',
       // セッションの番号は端末が決める（開始日時_端末ID）。ドライブにセッションのフォルダは作らない（v1.5.0）
-      startedAt: U.isoLocal(now), startedMs: now.getTime(), remoteId: U.ymd(now) + '_' + U.hms(now) + '_' + settings.get().deviceId, endedAt: null, endSent: true, err: null,
-      drug: startForm.purpose === '単剤評価' ? Object.assign({}, startForm.drug) : null
+      startedAt: U.isoLocal(now), startedMs: now.getTime(), remoteId: U.ymd(now) + '_' + U.hms(now) + '_' + settings.get().deviceId, endedAt: null, endSent: true, err: null, drug: null
     };
     settings.set({ activeSession: sess.key });
-    store.saveSession(sess).then(function () {
-      renderCapture();
-      toast('撮影を始めました');
-      if (settings.configured()) sync.ensureRemote(sess.key).then(function () { renderCurrent(); updatePill(); }, function () { /* 後で再試行 */ });
-    });
+    return store.saveSession(sess);
   }
 
   function endSession() {
@@ -298,7 +267,6 @@
       sess.endedAt = U.isoLocal(new Date());
       sess.endSent = true;
       settings.set({ activeSession: null });
-      startForm.purpose = null; startForm.drug = null;
       store.saveSession(sess).then(function () { renderCapture(); sync.kick(true); });
     });
   }
@@ -472,14 +440,13 @@
       var dup = store.photos().find(function (q) { return q.sha256 === sha; });
       if (dup) { toast('同じ写真は保存済みです'); return dup; }
     }
-    var sess = activeSession();
-    if (sess.purpose === '単剤評価' && !sess.drug) throw new Error('先に撮る薬剤を選んでください');
+    var sess = activeSession() || await newSession();      // v1.6.0: 用途は撮影のときには決めない（保存で選ぶ）
     var d = PTP.exif.toDate(info.dateTime) || (file.lastModified ? new Date(file.lastModified) : new Date());
     var seq = settings.nextSeq(U.ymd(d));
     var photoId = U.ymd(d) + '_' + U.hms(d) + '_' + settings.get().deviceId + '_' + U.pad(seq, 3);
     var p = {
-      photoId: photoId, sessionKey: sess.key, purpose: sess.purpose, createdAt: Date.now(),
-      single: sess.purpose === '単剤評価' ? Object.assign({}, sess.drug) : null,
+      photoId: photoId, sessionKey: sess.key, purpose: null, sentPurpose: null, relocate: null, createdAt: Date.now(),
+      single: null,
       capturedAt: U.isoLocal(d), size: blob.size, mime: 'image/jpeg', sha256: sha,
       rawWidth: info.rawWidth, rawHeight: info.rawHeight, orientation: info.orientation, width: info.width, height: info.height,
       sizeCheck: 'unchecked', thumb: null, view: null, autoBoxes: null, detect: null, draft: null,
@@ -490,13 +457,10 @@
     await store.savePhoto(p);
     try { await prepare(p, blob, deferPersist); } catch (e) { p.prepError = String(e && e.message || e); }
     await store.savePhoto(p);
-    sync.kick(false);                               // 送信はここから始まる（ラベル付けを待たない）
-    return p;
+    return p;                                       // 送信は、保存して用途が決まってから始まる
   }
 
   async function handleFiles(files) {
-    var sess = activeSession();
-    if (!sess) { toast('先に「撮影を始める」を押してください'); return; }
     files = Array.from(files || []);
     if (!files.length) return;
     busy(true, files.length > 1 ? '保存中… (0/' + files.length + ')' : '保存中…');
@@ -563,7 +527,7 @@
     if (active) html += '<option value="active"' + (filter === 'active' ? ' selected' : '') + '>いまの撮影</option>';
     html += '<option value="all"' + (filter === 'all' ? ' selected' : '') + '>すべて（' + photos.length + ' 枚）</option>';
     sessions.forEach(function (s) {
-      html += '<option value="' + s.key + '"' + (filter === s.key ? ' selected' : '') + '>' + esc(s.purpose) + ' ' + esc((s.remoteId || s.startedAt.slice(0, 16).replace('T', ' '))) + '</option>';
+      html += '<option value="' + s.key + '"' + (filter === s.key ? ' selected' : '') + '>' + esc(s.purpose ? s.purpose + ' ' : '') + esc((s.remoteId || s.startedAt.slice(0, 16).replace('T', ' '))) + '</option>';
     });
     html += '</select></div>';
     if (base.length) {
@@ -588,7 +552,7 @@
         var ls = labelStatus(p), is = imgStatus(p), cs = cropStatus(p);
         var aria = shortId(p.photoId) + '、' + (p.label ? p.label.objects.length + '物体' : 'ラベル未入力') + '、' + is.t + '、' + ls.t;
         html += '<button type="button" class="photo-card" data-open="' + p.photoId + '" aria-label="' + esc(aria) + '"><div class="img"' + bgStyle(p) + '></div><div class="meta"><b>' + esc(shortId(p.photoId)) + '</b> ';
-        html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未入力') + '</span><div class="chips">' + chip(is) + chip(ls) + (cs ? chip(cs) : '') + '</div></div></button>';
+        html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未保存') + '</span><div class="chips"><span class="chip purpose-chip">' + esc(p.purpose || '用途 未選択') + '</span>' + chip(is) + chip(ls) + (cs ? chip(cs) : '') + '</div></div></button>';
       });
       html += '</div>';
       if (shown.length > 120) html += '<p class="sub" style="text-align:center">新しい 120 枚を表示しています</p>';
@@ -761,7 +725,7 @@
     var flow = '<svg viewBox="0 0 360 470" role="img" aria-label="データの流れ図">' + arrowDefs +
       '<rect class="node accent" x="60" y="8" width="240" height="100" rx="16"/>' +
       '<text class="b" x="180" y="34" text-anchor="middle">iPhone（このアプリ）</text>' +
-      '<text class="s" x="180" y="56" text-anchor="middle">撮影 → 枠をつける → 薬剤名を選ぶ</text>' +
+      '<text class="s" x="180" y="56" text-anchor="middle">撮影 → 枠・薬剤名 → 用途を選んで保存</text>' +
       '<text class="s" x="180" y="76" text-anchor="middle">撮った写真はすぐ端末内に保存</text>' +
       '<text class="s" x="180" y="94" text-anchor="middle">（アプリを閉じても消えません）</text>' +
       '<rect class="node" x="8" y="214" width="150" height="86" rx="16"/>' +
@@ -781,7 +745,7 @@
     var steps = '<svg viewBox="0 0 360 440" role="img" aria-label="アプリを閉じたときの流れ">' +
       '<line x1="30" y1="34" x2="30" y2="366" stroke="var(--line)" stroke-width="3"/>' +
       [['撮影', '撮った瞬間に端末へ保存します（消えません）', 'accent'],
-       ['裏で送信', 'ラベル付けを待たず、写真を送り始めます', 'accent'],
+       ['保存して送信', '用途を選んで保存すると、裏で送り始めます', 'accent'],
        ['閉じる・画面ロック', 'iPhoneの制限で、送信はここで一時停止', 'warn'],
        ['次に開く', '届いた所の続きから自動で再開します', 'accent'],
        ['到着確認 → 端末から削除', 'ドライブに届いたと確認できてから消します', 'ok']
@@ -806,7 +770,7 @@
 
   // ------------------------------------------------------------ ラベル付け
   var labeler = null;
-  var lb = { photo: null, dirty: false, sheetBox: null, undoStack: [] };
+  var lb = { photo: null, dirty: false, sheetBox: null, undoStack: [], purpose: null };   // purpose: この写真の用途（保存で選ぶ。最初は前の写真と同じ）
 
   function snapshotBoxes() {
     if (!labeler) return null;
@@ -868,7 +832,7 @@
       labeler.onChange = function () { lb.dirty = true; renderPanel(); };
       labeler.onCreate = function (b) {
         lb.dirty = true;
-        if (lb.photo && lb.photo.single) { applySingleDrug(b); labeler.draw(); renderPanel(); return; }   // 単剤評価: 薬剤名は自動
+        if (lb.photo && lb.photo.single && lb.purpose === '単剤評価') { applySingleDrug(b); labeler.draw(); renderPanel(); return; }   // v1.5 以前の端末データ（撮影前に薬剤を選んだ単剤評価）: 薬剤名は自動
         openSheet(b);
       };
       labeler.onMode = function (on) { $('lb-draw').setAttribute('aria-pressed', on ? 'true' : 'false'); };
@@ -897,10 +861,13 @@
     if (!p) return;
     hideToast();
     lb.photo = p; lb.dirty = false; lb.undoStack = [];
+    var pp = p.purpose ? U.normPurpose(p.purpose) : null;
+    if (pp && U.isRetiredPurpose(pp)) pp = null;
+    lb.purpose = pp || (U.PURPOSE_LIST.indexOf(settings.get().lastPurpose) >= 0 ? settings.get().lastPurpose : null);   // 最初の1枚だけ未選択。以降は前の写真と同じ
     updateUndoBtn();
     document.body.classList.add('lb-open');
     $('labeler').hidden = false;
-    $('lb-title').textContent = shortId(photoId) + '・' + (p.single ? '単剤評価：' + p.single.name : p.purpose);
+    renderPurpose();
     $('lb-privacy').checked = !!(p.label && p.label.noPersonalInfo);
     var L = ensureLabeler();
     L.defaults = { form: settings.get().lastForm, side: settings.get().lastSide };
@@ -974,8 +941,32 @@
     $('sheet').hidden = true;
     document.body.classList.remove('lb-open');
     if (labeler) labeler.setImage(null, 0, 0);
-    lb.photo = null; lb.dirty = false; lb.undoStack = [];
+    lb.photo = null; lb.dirty = false; lb.undoStack = []; lb.purpose = null;
     renderCurrent(true);
+  }
+
+  function renderPurpose() {
+    var row = $('lb-purpose');
+    if (!row) return;
+    row.querySelectorAll('.lb-p').forEach(function (b) {
+      var on = b.dataset.lbp === lb.purpose;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    row.classList.toggle('attn', !lb.purpose);
+    if (lb.photo) $('lb-title').textContent = shortId(lb.photo.photoId) + '・' + (lb.purpose || '用途を選んでください');
+  }
+  /** 前の写真の薬剤名（重複なし）。この枠と同じ並びの番号の薬剤を先頭にする。勝手に確定はしない（候補の先頭に出すだけ） */
+  function prevLabelItems(box) {
+    var prev = settings.get().lastLabels || [], seen = {}, out = [];
+    var order = labeler ? labeler.ordered() : [];
+    var k = box ? order.indexOf(box) : -1;
+    var first = (k >= 0 && k < prev.length) ? prev[k] : prev[0];
+    [first].concat(prev).forEach(function (x) {
+      if (!x || !x.name || seen[x.name]) return;
+      seen[x.name] = 1; out.push(x);
+    });
+    return out;
   }
 
   function updateSaveHints(order) {
@@ -1030,15 +1021,15 @@
     updateSaveHints(order);
     var html;
     if (!b) {
-      if (lb.photo && lb.photo.single) {
-        html = '<div class="hint"><b style="color:var(--text)">単剤評価：' + esc(lb.photo.single.name) + '</b>　枠 ' + order.length + ' 個<br>' + (order.length === 1 ? '枠をタップするとフル/断片・表/裏を選べます。' : '枠は<b>ちょうど1つ</b>にしてください（ドラッグで描く／枠を選んで削除）。') + '</div>';
+      if (lb.purpose === '単剤評価') {
+        html = '<div class="hint"><b style="color:var(--text)">単剤評価</b>　枠 ' + order.length + ' 個<br>' + (order.length === 1 ? '枠をタップすると薬剤名・フル/断片・表/裏を選べます。' : '枠は<b>ちょうど1つ</b>にしてください（ドラッグで描く／枠を選んで削除）。') + '</div>';
       } else
       html = '<div class="hint"><b style="color:var(--text)">' + order.length + ' 枠</b>（薬剤名あり ' + named + ' ／ 未設定 ' + (order.length - named) + '）<br>' +
         '上の枠一覧または写真上の枠をタップで選択。ドラッグで移動・丸で変形。何もない所をドラッグすると新しい枠。</div>';
     } else {
       var n = order.indexOf(b) + 1;
       html = '<div class="row between" style="margin-bottom:6px"><b>枠 ' + n + ' / ' + order.length + '</b><span class="chip ' + (b.name ? 'ok' : 'warn') + '">' + (b.name ? '✓ 確定' : '! 未確認') + (b.boxSource === 'manual' ? '・手描き' : '') + '</span></div>';
-      var singleLocked = !!(lb.photo && lb.photo.single);
+      var singleLocked = false;
       html += '<button class="name-btn' + (b.name ? '' : ' empty') + '" id="pn-name" type="button"' + (singleLocked ? ' disabled aria-disabled="true"' : '') + '><span class="nm">' + (b.name ? esc(b.name) : '薬剤名を選ぶ') + '</span><span aria-hidden="true">›</span></button>';
       html += '<div class="opts"><div class="seg" data-seg="form" role="group" aria-label="シートの形状"><button type="button" data-v="フル" class="' + (b.form === 'フル' ? 'on' : '') + '" aria-pressed="' + (b.form === 'フル') + '">フル</button><button type="button" data-v="断片" class="' + (b.form === '断片' ? 'on' : '') + '" aria-pressed="' + (b.form === '断片') + '">断片</button></div>';
       html += '<div class="seg" data-seg="side" role="group" aria-label="シートの表裏"><button type="button" data-v="表" class="' + (b.side === '表' ? 'on' : '') + '" aria-pressed="' + (b.side === '表') + '">表</button><button type="button" data-v="裏" class="' + (b.side === '裏' ? 'on' : '') + '" aria-pressed="' + (b.side === '裏') + '">裏</button></div>';
@@ -1362,6 +1353,17 @@
       return out.length > 2 ? out.join('') : '';
     }
     if (!nq) {
+      var prevItems = lb.sheetBox ? prevLabelItems(lb.sheetBox) : [];
+      if (prevItems.length) {
+        var pv = ['<div class="recent-grid">'];
+        prevItems.forEach(function (x) {
+          var d = x.nameSource === 'catalog' ? DRUG_BY_P[x.catalogPriority] : null;
+          if (d) pv.push(buildDrugRowHtml(d.label, d.is41 ? '★ 評価' : '', 'data-kind="catalog" data-p="' + d.priority + '"', 'rec-chip prev-chip'));
+          else pv.push(buildDrugRowHtml(x.name, '自由', 'data-kind="free" data-name="' + esc(x.name) + '"', 'rec-chip prev-chip'));
+        });
+        pv.push('</div>');
+        parts.push('<div class="sheet-sec">前の写真と同じ薬剤（タップで選択）</div>', pv.join(''));
+      }
       var rc = rec.length ? recChips() : '';
       if (rc) parts.push('<div class="sheet-sec">最近使った（1タップ選択）</div>', rc);
       parts.push('<div class="sheet-sec">★ 評価の41薬剤</div>', DRUG_41_HTML);
@@ -1434,6 +1436,32 @@
     if (next) labeler.select(next.id); else { labeler.draw(); renderPanel(); }
   }
 
+  /** 用途を決める・直す。ドライブにまだ何も送っていなければ、端末内の用途を変えるだけ。
+   *  すでに送り始めている（写真・正解・切り出しがドライブにある）なら、古い用途側から新しい用途側へ移す仕事（p.relocate）を立てる。移すのは送信係（GAS の movePhoto）。 */
+  async function applyPurpose(p, to) {
+    var from = p.purpose ? U.normPurpose(p.purpose) : null;
+    p.single = null;
+    if (from === to) return;
+    var trashIds = [], delKeys = [];
+    (p.crops || []).forEach(function (c) {
+      if (c.driveId) trashIds.push(c.driveId);
+      if (c.state === 'queued' || c.state === 'uploading' || c.state === 'building') delKeys.push(c.key);
+    });
+    (p.cropTrash || []).forEach(function (id) { trashIds.push(id); });
+    if (delKeys.length) { try { await store.deleteCrops(delKeys); } catch (e) { /* 無視 */ } }
+    p.crops = []; p.cropTrash = []; p.cropErr = null;
+    var origin = p.relocate ? p.relocate.from : (p.sentPurpose ? U.normPurpose(p.sentPurpose) : null);
+    var carried = p.relocate ? (p.relocate.trashIds || []) : [];
+    p.purpose = to;
+    p.moveErr = null;
+    if (origin && origin !== to) {
+      p.relocate = { from: origin, to: to, trashIds: Array.from(new Set(carried.concat(trashIds))) };
+    } else {
+      p.relocate = null;
+      if (origin === to) p.cropTrash = trashIds;       // 元の用途へ戻した: ドライブにある古い切り出しは消して、作り直す
+    }
+  }
+
   async function saveLabel() {
     var p = lb.photo;
     if (!p || !labeler) return;
@@ -1444,8 +1472,15 @@
       toast('薬剤名が未設定の枠が ' + unnamed.length + ' 個あります（不要なら削除）', 3600);
       return;
     }
-    if (p.single && boxes.length !== 1) {
-      toast('単剤評価は、枠をちょうど1つにしてください（いま ' + boxes.length + ' 個）', 3600);
+    if (!lb.purpose) {
+      renderPurpose();
+      toast('この写真の用途（複数評価・単剤評価・学習用）を選んでください', 3600);
+      return;
+    }
+    if (lb.purpose === '単剤評価' && boxes.length !== 1) {
+      toast(boxes.length === 0
+        ? '単剤評価は、枠がちょうど1つ必要です。ドラッグで1つ描いてください。'
+        : '単剤評価は、枠がちょうど1つだけです（いま ' + boxes.length + ' 個）。薬剤が複数写っているなら用途を「複数評価」か「学習用」に、1つだけなら余分な枠を削除してください。', 6000);
       return;
     }
     if (!$('lb-privacy').checked) {
@@ -1458,6 +1493,8 @@
       if (!ok) return;
     }
     hideToast();
+    await applyPurpose(p, lb.purpose);
+    settings.set({ lastPurpose: lb.purpose }, { silent: true });
     p.label = {
       labeledAt: U.isoLocal(new Date()), noPersonalInfo: true,
       objects: boxes.map(function (b) {
@@ -1492,7 +1529,7 @@
     if (cinfo.noOriginal) note += '\n原本が端末に無いため、切り出し ' + cinfo.noOriginal + ' 個はPCで作ります。';
     if (cinfo.tooLarge) note += '\n大きすぎる枠 ' + cinfo.tooLarge + ' 個の切り出しはPCで作ります。';
     if (cinfo.error) note += '\n切り出しを作れなかった枠が ' + cinfo.error + ' 個あります（PCで作ります）。';
-    toast('保存しました' + note, note ? 6000 : 2600);
+    toast('保存しました（' + p.purpose + '）' + note, note ? 6000 : 2600);
     var next = photosOf(sessKey).slice().reverse().find(function (q) { return !q.label && q.photoId !== p.photoId; });
     if (next && activeSession() && activeSession().key === sessKey) { openLabeler(next.photoId); return; }
     if (activeSession()) showTab('capture'); else renderCurrent(true);
@@ -1507,31 +1544,13 @@
     $('pill').addEventListener('click', function () { showTab('status'); });
 
     document.body.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-go],[data-open],[data-purpose],[data-back],[data-lstate],#btn-start,#btn-pick-drug,#btn-change-drug,#btn-camera,#btn-library,#btn-end,#btn-resend,#btn-save-conn,#btn-import,#btn-copylink,#btn-reset-method,#admin-close');
+      var t = e.target.closest('[data-go],[data-open],[data-back],[data-lstate],#btn-camera,#btn-library,#btn-end,#btn-resend,#btn-save-conn,#btn-import,#btn-copylink,#btn-reset-method,#admin-close');
       if (!t) return;
       if (t.dataset.go) { showTab(t.dataset.go); return; }
       if (t.dataset.back) { showTab(prevTab); return; }
       if (t.dataset.open) { openLabeler(t.dataset.open); return; }
       if (t.dataset.lstate) { listStateFilter = t.dataset.lstate; renderList(); return; }
-      if (t.dataset.purpose) {
-        startForm.purpose = t.dataset.purpose;     // 入力中の略称を消さないよう、再描画せず見た目だけ切り替える
-        document.querySelectorAll('.purpose').forEach(function (b) {
-          var on = b === t;
-          b.classList.toggle('on', on);
-          b.setAttribute('aria-pressed', on ? 'true' : 'false');
-        });
-        var sp = $('single-pick');
-        if (sp) sp.hidden = startForm.purpose !== '単剤評価';
-        return;
-      }
       switch (t.id) {
-        case 'btn-start': startSession(); break;
-        case 'btn-pick-drug': openSheetPick(function (item) { startForm.drug = item; var bt = $('btn-pick-drug'); if (bt) { bt.classList.remove('empty'); bt.querySelector('.nm').textContent = item.name; } }); break;
-        case 'btn-change-drug': {
-          var cs = activeSession();
-          if (cs) openSheetPick(function (item) { cs.drug = item; store.saveSession(cs).then(function () { renderCapture(); toast('薬剤を「' + item.name + '」に変えました'); }); });
-          break;
-        }
         case 'btn-camera': $('file-camera').click(); break;
         case 'btn-library': $('file-library').click(); break;
         case 'btn-end': endSession(); break;
@@ -1586,6 +1605,18 @@
     $('lb-draw').addEventListener('click', function () { if (labeler) labeler.setDrawMode(!labeler.drawMode); });
     $('lb-privacy').addEventListener('change', function () {
       if (labeler) updateSaveHints(labeler.ordered());
+    });
+    $('lb-purpose').addEventListener('click', function (e) {
+      var t = e.target.closest('[data-lbp]');
+      if (!t || !lb.photo) return;
+      if (lb.purpose !== t.dataset.lbp) lb.dirty = true;
+      lb.purpose = t.dataset.lbp;
+      renderPurpose();
+      if (labeler) {
+        var n = labeler.ordered().length;
+        if (lb.purpose === '単剤評価' && n !== 1) toast('単剤評価は、枠がちょうど1つだけです（いま ' + n + ' 個）', 3600);
+        renderPanel();
+      }
     });
     $('lb-strip').addEventListener('click', function (e) {
       if (e.target.closest('#lb-copy-prev')) { applyPrevLabels(); return; }
