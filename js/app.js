@@ -115,6 +115,8 @@
         if (d.is41) eval41.push(d.rowHtml);
       }
       DRUG_41_HTML = eval41.join('');
+      var allTab = document.querySelector('#sheet-tabs [data-sfilter="all"]');
+      if (allTab) allTab.textContent = 'すべて (' + DRUGS.length + ')';
     });
   }
 
@@ -1109,6 +1111,174 @@
     var n = L.ordered().indexOf(box) + 1;
     $('sheet-zoom-cap').textContent = (n ? '枠 ' + n : 'この枠') + (box.name ? '：' + box.name : '');
   }
+  // ------------------------------------------------------------ 枠の全画面拡大（v1.5.1）
+  /** 薬剤名シートの拡大画像をタップすると、枠の中身を黒背景で画面いっぱいに出す。ピンチ・ドラッグ・ダブルタップ・×・背景タップ・下スワイプ。
+   *  画素は原本（IndexedDB）から枠の範囲だけを切り出す（向き1は createImageBitmap の範囲指定、向き1以外は <img>＝EXIF適用済みから drawImage で切る。crops.js と同じ方法）。
+   *  長辺は 2400px まで（iOS のキャンバス上限を避ける）。原本が無い・切り出しに失敗・約1,600万画素超なら、縮小画像から切った絵にする（data-res = view）。 */
+  var ZV_MAX_SIDE = 2400;
+  var zv = null;
+  async function buildZoomCanvas(box) {
+    var L = labeler, p = lb.photo;
+    var m = Math.max(box.x1 - box.x0, box.y1 - box.y0) * 0.08;
+    var x0 = Math.max(0, Math.floor(box.x0 - m)), y0 = Math.max(0, Math.floor(box.y0 - m));
+    var x1 = Math.min(L.W, Math.ceil(box.x1 + m)), y1 = Math.min(L.H, Math.ceil(box.y1 + m));
+    var w = x1 - x0, h = y1 - y0;
+    var sc = Math.min(1, ZV_MAX_SIDE / Math.max(w, h));
+    var cw = Math.max(1, Math.round(w * sc)), ch = Math.max(1, Math.round(h * sc));
+    var cv = document.createElement('canvas'); cv.width = cw; cv.height = ch;
+    var ctx = cv.getContext('2d');
+    var res = 'view';
+    try {
+      var blob = (p && !p.blobDeleted && w * h <= 16000000) ? await store.getBlob(p.photoId) : null;
+      if (blob) {
+        if ((p.orientation || 1) === 1 && typeof createImageBitmap === 'function') {
+          var bmp = await createImageBitmap(blob, x0, y0, w, h);
+          try { ctx.drawImage(bmp, 0, 0, w, h, 0, 0, cw, ch); } finally { if (bmp.close) bmp.close(); }
+        } else {
+          var ld = await loadImage(blob);
+          try {
+            if (ld.im.naturalWidth !== L.W || ld.im.naturalHeight !== L.H) throw new Error('size');
+            ctx.drawImage(ld.im, x0, y0, w, h, 0, 0, cw, ch);
+          } finally { ld.im.src = ''; URL.revokeObjectURL(ld.url); }
+        }
+        res = 'original';
+      }
+    } catch (e) { res = 'view'; }
+    if (res === 'view') {
+      var kx = L.img.width / L.W, ky = L.img.height / L.H;
+      ctx.clearRect(0, 0, cw, ch);
+      ctx.drawImage(L.img, x0 * kx, y0 * ky, w * kx, h * ky, 0, 0, cw, ch);
+    }
+    cv.dataset.res = res;
+    cv.dataset.src = [x0, y0, w, h].join(',');
+    return cv;
+  }
+  async function openZoomViewer(box) {
+    if (zv || !box || !labeler || !labeler.img || !lb.photo) return;
+    zv = { busy: true };
+    var src;
+    try { src = await buildZoomCanvas(box); } catch (e) { zv = null; toast('拡大を開けません', 3000); return; }
+    var root = $('zv'), cv = $('zv-cv');
+    cv.width = src.width; cv.height = src.height;
+    cv.getContext('2d').drawImage(src, 0, 0);
+    cv.dataset.res = src.dataset.res; cv.dataset.src = src.dataset.src;
+    cv.dataset.box = [box.x0, box.y0, box.x1, box.y1].map(Math.round).join(',');
+    root.hidden = false;
+    root.style.background = '#000';
+    var r = root.getBoundingClientRect();
+    var s0 = Math.min(r.width / cv.width, r.height / cv.height);
+    zv = { k: s0, tx: (r.width - cv.width * s0) / 2, ty: (r.height - cv.height * s0) / 2, minK: s0, maxK: Math.max(s0 * 8, 3), vw: r.width, vh: r.height, ptr: new Map(), drag: null, lastTap: null };
+    zvApply();
+  }
+  function zvClamp() {
+    var cv = $('zv-cv'), w = cv.width * zv.k, h = cv.height * zv.k;
+    zv.tx = w <= zv.vw ? (zv.vw - w) / 2 : Math.min(0, Math.max(zv.vw - w, zv.tx));
+    zv.ty = h <= zv.vh ? (zv.vh - h) / 2 : Math.min(0, Math.max(zv.vh - h, zv.ty));
+  }
+  function zvApply(extraY) {
+    var cv = $('zv-cv');
+    cv.style.transform = 'translate(' + zv.tx + 'px,' + (zv.ty + (extraY || 0)) + 'px) scale(' + zv.k + ')';
+    cv.dataset.k = (zv.k / zv.minK).toFixed(3);
+  }
+  function closeZoomViewer() {
+    if (!zv) return;
+    var root = $('zv'), cv = $('zv-cv');
+    root.hidden = true;
+    cv.width = 1; cv.height = 1; cv.style.transform = '';
+    zv = null;
+  }
+  function zvZoomAt(cx, cy, k) {
+    k = Math.max(zv.minK, Math.min(zv.maxK, k));
+    var px = (cx - zv.tx) / zv.k, py = (cy - zv.ty) / zv.k;
+    zv.k = k; zv.tx = cx - px * k; zv.ty = cy - py * k;
+    zvClamp(); zvApply();
+  }
+  function initZoomViewer() {
+    var root = $('zv'), cv = $('zv-cv');
+    function pts() { return Array.from(zv.ptr.values()); }
+    function startPinch() {
+      var a = pts(); if (a.length < 2) return;
+      var d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+      zv.pinch = { d: d, k: zv.k, mx: (a[0].x + a[1].x) / 2, my: (a[0].y + a[1].y) / 2, tx: zv.tx, ty: zv.ty };
+      zv.drag = null;
+    }
+    root.addEventListener('pointerdown', function (e) {
+      if (!zv || zv.busy || e.target.closest('.zv-close')) return;
+      if (e.pointerType === 'mouse' && e.button !== 0) return;
+      try { root.setPointerCapture(e.pointerId); } catch (x) { /* 無視 */ }
+      zv.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (zv.ptr.size === 1) {
+        zv.drag = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, lx: e.clientX, ly: e.clientY, moved: 0, pinched: false, swipe: 0 };
+      } else if (zv.ptr.size === 2) {
+        zv.pinched = true; startPinch();
+      }
+    });
+    root.addEventListener('pointermove', function (e) {
+      if (!zv || zv.busy || !zv.ptr.has(e.pointerId)) return;
+      zv.ptr.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (zv.pinch && zv.ptr.size >= 2) {
+        var a = pts(), d = Math.hypot(a[0].x - a[1].x, a[0].y - a[1].y) || 1;
+        var mx = (a[0].x + a[1].x) / 2, my = (a[0].y + a[1].y) / 2;
+        var k = Math.max(zv.minK * 0.8, Math.min(zv.maxK, zv.pinch.k * d / zv.pinch.d));
+        var px = (zv.pinch.mx - zv.pinch.tx) / zv.pinch.k, py = (zv.pinch.my - zv.pinch.ty) / zv.pinch.k;
+        zv.k = k; zv.tx = mx - px * k; zv.ty = my - py * k;
+        zvClamp(); zvApply();
+        return;
+      }
+      var g = zv.drag;
+      if (!g || g.id !== e.pointerId) return;
+      var dx = e.clientX - g.lx, dy = e.clientY - g.ly;
+      g.lx = e.clientX; g.ly = e.clientY;
+      g.moved = Math.max(g.moved, Math.hypot(e.clientX - g.x0, e.clientY - g.y0));
+      if (zv.k > zv.minK * 1.02) { zv.tx += dx; zv.ty += dy; zvClamp(); zvApply(); }
+      else if (g.moved >= 10) {                       // 等倍のときの縦ドラッグ: 指に合わせて下がり、離すと閉じる／戻る
+        g.swipe = Math.max(0, e.clientY - g.y0);
+        zvApply(g.swipe);
+        root.style.background = 'rgba(0,0,0,' + (1 - Math.min(0.6, g.swipe / 400)) + ')';
+      }
+    });
+    function up(e) {
+      if (!zv || zv.busy || !zv.ptr.has(e.pointerId)) return;
+      var cancel = e.type === 'pointercancel', g = zv.drag, wasPinch = !!zv.pinch;
+      zv.ptr.delete(e.pointerId);
+      if (zv.ptr.size < 2) zv.pinch = null;
+      if (zv.ptr.size === 1) {                          // ピンチから指1本に戻ったら、そのままドラッグを続ける
+        var rest = pts()[0], id = Array.from(zv.ptr.keys())[0];
+        zv.drag = { id: id, x0: rest.x, y0: rest.y, t0: e.timeStamp, lx: rest.x, ly: rest.y, moved: 99, pinched: true, swipe: 0 };
+        return;
+      }
+      if (zv.ptr.size > 0 || !g || g.id !== e.pointerId) return;
+      zv.drag = null;
+      if (zv.k < zv.minK) zvZoomAt(zv.vw / 2, zv.vh / 2, zv.minK);
+      var dt = Math.max(1, e.timeStamp - g.t0);
+      if (cancel) { root.style.background = '#000'; zvApply(); return; }
+      if (g.swipe > 0 && !zv.pinched) {
+        if (g.swipe >= 80 || (g.swipe >= 24 && g.swipe / dt >= 0.5)) { closeZoomViewer(); return; }
+        root.style.background = '#000'; zvApply(); return;
+      }
+      if (g.moved < 10 && !g.pinched && !wasPinch && dt < 500) {          // タップ
+        var r = cv.getBoundingClientRect();
+        var inside = e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom;
+        if (!inside) { closeZoomViewer(); return; }                          // 背景（余白）のタップ
+        var lt = zv.lastTap;
+        if (lt && e.timeStamp - lt.t < 320 && Math.hypot(e.clientX - lt.x, e.clientY - lt.y) < 40) {
+          zv.lastTap = null;
+          if (zv.k > zv.minK * 1.05) zvZoomAt(e.clientX, e.clientY, zv.minK);   // ダブルタップ: 拡大 ⇄ 元に戻す
+          else zvZoomAt(e.clientX, e.clientY, Math.min(zv.maxK, zv.minK * 3));
+        } else zv.lastTap = { t: e.timeStamp, x: e.clientX, y: e.clientY };
+      }
+      if (zv && !zv.ptr.size) zv.pinched = false;
+    }
+    root.addEventListener('pointerup', up);
+    root.addEventListener('pointercancel', up);
+    $('zv-close').addEventListener('click', function () { closeZoomViewer(); });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && zv && !zv.busy) { e.stopPropagation(); closeZoomViewer(); } }, true);
+    window.addEventListener('resize', function () {
+      if (!zv || zv.busy) return;
+      var r = root.getBoundingClientRect(), s0 = Math.min(r.width / cv.width, r.height / cv.height);
+      zv.vw = r.width; zv.vh = r.height; zv.k = s0; zv.minK = s0; zv.maxK = Math.max(s0 * 8, 3); zvClamp(); zvApply();
+    });
+  }
   /** つまみ・拡大画像を下へ引くと、検索シートを閉じる（80px 以上、または速いスワイプ）。指に合わせてシートが下がり、足りなければ戻る。
    *  Pointer Events を使う（iOS Safari 13 以上で touch も pointer として届く）。対象は touch-action:none にしてあるので、候補一覧のスクロールとは干渉しない。
    *  閉じる処理は「閉じる」ボタンの click をそのまま呼ぶ。 */
@@ -1117,20 +1287,23 @@
     var st = null;
     function onDown(e) {
       if (st || (e.pointerType === 'mouse' && e.button !== 0)) return;
-      st = { id: e.pointerId, y0: e.clientY, t0: e.timeStamp, dy: 0, el: e.currentTarget };
+      st = { id: e.pointerId, x0: e.clientX, y0: e.clientY, t0: e.timeStamp, dy: 0, moved: 0, el: e.currentTarget };
       try { st.el.setPointerCapture(e.pointerId); } catch (x) { /* 無視 */ }
       card.classList.remove('settling'); card.classList.add('dragging');
     }
     function onMove(e) {
       if (!st || e.pointerId !== st.id) return;
       st.dy = Math.max(0, e.clientY - st.y0);
+      st.moved = Math.max(st.moved, Math.hypot(e.clientX - st.x0, e.clientY - st.y0));
       card.style.transform = 'translateY(' + st.dy + 'px)';
     }
     function onUp(e) {
       if (!st || e.pointerId !== st.id) return;
       var dy = st.dy, dt = Math.max(1, e.timeStamp - st.t0), cancel = e.type === 'pointercancel';
+      var isTap = !cancel && st.moved < 10 && st.el.id === 'sheet-zoom';      // 移動10px未満のタップ: 全画面で拡大（下へのドラッグはシートを閉じる）
       st = null;
       card.classList.remove('dragging');
+      if (isTap) { card.style.transform = ''; openZoomViewer(lb.sheetBox); return; }
       if (!cancel && (dy >= 80 || (dy >= 24 && dy / dt >= 0.5))) {
         card.classList.add('settling');
         card.style.transform = 'translateY(100%)';
@@ -1467,6 +1640,7 @@
       if (b && labeler) { labeler.draw(); renderPanel(); }
     });
     initSheetDragClose();
+    initZoomViewer();
     $('sheet-list').addEventListener('click', function (e) {
       if (e.target.closest('#sheet-more')) { renderSheet($('sheet-q').value, true); return; }
       var t = e.target.closest('.drug');

@@ -400,6 +400,19 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
   position: absolute; left: 6px; top: 6px; background: rgba(0, 0, 0, 0.62); color: #fff; font-size: 12.5px; font-weight: 800;
   padding: 2px 8px; border-radius: 8px; pointer-events: none; max-width: calc(100% - 12px); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+.sheet-zoom { cursor: zoom-in; }
+.sheet-zoom-ico {
+  position: absolute; right: 6px; bottom: 6px; width: 28px; height: 28px; border-radius: 14px; background: rgba(0, 0, 0, 0.62);
+  display: flex; align-items: center; justify-content: center; pointer-events: none;
+}
+.sheet-zoom-ico svg { width: 18px; height: 18px; fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; }
+/* 枠の全画面拡大 */
+.zv { position: fixed; inset: 0; z-index: 45; background: #000; overflow: hidden; touch-action: none; user-select: none; -webkit-user-select: none; }
+.zv canvas { position: absolute; left: 0; top: 0; transform-origin: 0 0; touch-action: none; display: block; }
+.zv-close {
+  position: absolute; right: calc(12px + var(--sar, 0px)); top: calc(12px + env(safe-area-inset-top, 0px)); width: 44px; height: 44px; border-radius: 22px;
+  border: 0; background: rgba(40, 40, 40, 0.8); color: #fff; font-size: 22px; font-weight: 800; z-index: 2;
+}
 .sheet.vvfit .sheet-card { height: 100%; max-height: 100%; }
 .sheet.vvfit .sheet-zoom { height: max(112px, 24%); }              /* キーボードが出て低いときは小さく（候補を2〜3件見せる） */
 @media (max-height: 600px) { .sheet-zoom { height: max(112px, 24%); } }

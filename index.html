@@ -76,6 +76,12 @@
   </div>
 </div>
 
+<!-- 枠の全画面拡大（薬剤名シートの拡大画像をタップで開く。ピンチ・ドラッグ・ダブルタップ） -->
+<div id="zv" class="zv" role="dialog" aria-modal="true" aria-label="枠の拡大表示" hidden>
+  <canvas id="zv-cv" role="img" aria-label="枠の中身の拡大写真"></canvas>
+  <button id="zv-close" class="zv-close" type="button" aria-label="拡大を閉じる">✕</button>
+</div>
+
 <!-- 薬剤名の検索シート -->
 <div id="sheet" class="overlay sheet" role="dialog" aria-modal="true" aria-label="薬剤名の検索" hidden>
   <div class="sheet-card">
@@ -83,6 +89,7 @@
     <div id="sheet-zoom" class="sheet-zoom" hidden>
       <canvas id="sheet-zoom-cv" role="img" aria-label="いま名前を付けている枠の拡大写真"></canvas>
       <span id="sheet-zoom-cap" class="sheet-zoom-cap"></span>
+      <span class="sheet-zoom-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4.2-4.2M11 8v6M8 11h6"/></svg></span>
     </div>
     <div class="sheet-head">
       <div class="search-wrap">
@@ -93,7 +100,7 @@
       <button id="sheet-close" class="btn-text" type="button">閉じる</button>
     </div>
     <div id="sheet-tabs" class="sheet-tabs" role="group" aria-label="候補の絞り込み">
-      <button type="button" class="chip-btn on" data-sfilter="all" aria-pressed="true">すべて (600)</button>
+      <button type="button" class="chip-btn on" data-sfilter="all" aria-pressed="true">すべて (800)</button>
       <button type="button" class="chip-btn" data-sfilter="eval41" aria-pressed="false">★ 評価の41薬剤のみ</button>
     </div>
     <div id="sheet-list" class="sheet-list"></div>
