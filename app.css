@@ -176,7 +176,7 @@ p, li { margin: 6px 0; text-wrap: pretty; }
 .seg button.on { background: var(--card); color: var(--accent); box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16); }
 
 label.field { display: block; font-size: 14px; font-weight: 700; color: var(--sub); margin: 14px 0 6px; }
-input[type=text], input[type=password], input[type=url], input[type=search], textarea, select {
+input[type=text], input[type=password], input[type=url], input[type=search], input[type=number], textarea, select {
   width: 100%; font: inherit; font-size: 17px; min-height: 46px; padding: 10px 13px; border-radius: 12px;
   border: 1.5px solid var(--border); background: var(--card); color: var(--text); outline: none;
   -webkit-appearance: none; appearance: none;
@@ -379,6 +379,12 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
   flex: none; display: flex; align-items: center; gap: 6px; background: var(--card); border-top: 1px solid var(--line);
   padding: 8px calc(var(--sar) + 12px) 0 calc(var(--sal) + 12px);
 }
+#lb-tablet-count-row {
+  flex: none; background: var(--card);
+  padding: 8px calc(var(--sar) + 12px) 8px calc(var(--sal) + 12px);
+}
+#lb-tablet-count-row .field { margin: 0 0 6px; }
+#lb-tablet-count { width: min(100%, 12rem); min-height: 48px; font-size: 16px; }
 .lb-purpose-t { font-weight: 800; font-size: 14px; color: var(--sub); flex: none; }
 .lb-p {
   flex: 1; min-height: 42px; border: 2px solid var(--line); background: var(--card2, var(--card)); border-radius: 11px;
@@ -475,6 +481,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .dialog-btns { display: flex; gap: 10px; }
 .dialog-btns .btn { flex: 1; }
 .toast {
+  pointer-events: none;
   white-space: pre-line; position: fixed; left: 50%; bottom: calc(var(--tab-h) + var(--sab) + 18px);
   transform: translateX(-50%); z-index: 60; background: #1c1c1e; color: #fff;
   padding: 11px 18px; border-radius: 18px; font-size: 15px; font-weight: 700; max-width: 90vw;

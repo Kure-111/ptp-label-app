@@ -37,8 +37,8 @@
   function cropTrashOf(p) { return U.hasCrops(p.purpose) ? (p.cropTrash || []) : []; }
   function cropsLeft(p) { return cropsOf(p).filter(function (c) { return !cropTerminal(c); }).length; }
   function cropsWork(p) { return cropsLeft(p) > 0 || cropTrashOf(p).length > 0; }
-  // ---- 枠つき画像（複数評価だけ。設計書 §20）。p.annot = {labelVersion, labeledAt, state: building|queued|uploading|sent|verified|skipped, status, driveId, ...}
-  function annotOf(p) { return (U.normPurpose(p.purpose) === '複数評価' && p.annot) ? p.annot : null; }
+  // ---- 枠つき画像（複数評価用だけ。設計書 §20）。p.annot = {labelVersion, labeledAt, state: building|queued|uploading|sent|verified|skipped, status, driveId, ...}
+  function annotOf(p) { return (U.normPurpose(p.purpose) === '複数評価用' && p.annot) ? p.annot : null; }
   function annotTerminal(a) { return a.state === 'verified' || a.state === 'skipped'; }
   function annotLeft(p) { var a = annotOf(p); return (a && !annotTerminal(a)) ? 1 : 0; }
   /** 枠つきを作れなかった（端末に画像が無い・描画の失敗）ときの印。正解JSONに載せて、PC で補う目印にする */
@@ -85,7 +85,7 @@
     });
     var j = {
       schema_version: 2,
-      image: U.imagePath(p.purpose, p.photoId),     // 単剤評価は GAS が 薬剤名_面_番号.jpg に改名して書き換える
+      image: U.imagePath(p.purpose, p.photoId),     // 単体評価用は GAS が 薬剤名_面_番号.jpg に改名して書き換える
       width: p.width,
       height: p.height,
       coord_space: 'exif_oriented',
@@ -110,6 +110,7 @@
       objects: objects
     };
     // 枠つき画像の記録（annot_file・annot_drive_id・annot_status）は GAS が書く。アプリは「作れなかった」ときだけ知らせる
+    if (U.normPurpose(p.purpose) === '単体評価用' && Number.isSafeInteger(L.tabletCount)) j.tablet_count = L.tabletCount;
     if (annotSkipSig(p)) j.annot_status = annotSkipSig(p);
     return j;
   }
@@ -429,36 +430,36 @@
     });
   }
 
-  // ------------------------------------------------------------ 枠つき画像（複数評価）
+  // ------------------------------------------------------------ 枠つき画像（複数評価用）
   /** 送るのは、写真 → 正解JSON のあと。この版の正解JSONが届いてから。送信の窓口は写真・切り出しと同じ（sendBlob） */
   function annotTarget(p, a) {
     return {
       u: a,
       save: function () { return store.savePhoto(p); },
       create: function (total) {
-        return api.call('createAnnotUpload', { purpose: '複数評価', photoId: p.photoId, size: total, origin: location.origin });
+        return api.call('createAnnotUpload', { purpose: '複数評価用', photoId: p.photoId, size: total, origin: location.origin });
       },
       callA: function (start, total, data) {
-        return api.call('uploadAnnotBase64', { purpose: '複数評価', photoId: p.photoId, total: total, offset: start, data: data }, { timeoutMs: 120000 });
+        return api.call('uploadAnnotBase64', { purpose: '複数評価用', photoId: p.photoId, total: total, offset: start, data: data }, { timeoutMs: 120000 });
       },
       progress: function () { emitSoon(); }
     };
   }
 
-  /** 枠つき画像の blob を、ドライブの 複数評価/枠つき/ へ送る（backfill の道具も使う）。戻り値: {fileId, annotFile, size} */
+  /** 枠つき画像の blob を、ドライブの 複数評価用/枠つき/ へ送る（backfill の道具も使う）。戻り値: {fileId, annotFile, size} */
   function sendAnnotBlob(photoId, blob, labeledAt, u) {
     var T = {
       u: u,
       save: function () { return Promise.resolve(); },
-      create: function (total) { return api.call('createAnnotUpload', { purpose: '複数評価', photoId: photoId, size: total, origin: location.origin }); },
-      callA: function (start, total, data) { return api.call('uploadAnnotBase64', { purpose: '複数評価', photoId: photoId, total: total, offset: start, data: data }, { timeoutMs: 120000 }); },
+      create: function (total) { return api.call('createAnnotUpload', { purpose: '複数評価用', photoId: photoId, size: total, origin: location.origin }); },
+      callA: function (start, total, data) { return api.call('uploadAnnotBase64', { purpose: '複数評価用', photoId: photoId, total: total, offset: start, data: data }, { timeoutMs: 120000 }); },
       progress: function () {}
     };
     return sendBlob(T, blob).then(function () {
-      return api.call('verifyAnnot', { purpose: '複数評価', photoId: photoId });
+      return api.call('verifyAnnot', { purpose: '複数評価用', photoId: photoId });
     }).then(function (v) {
       if (!(v.exists && Number(v.size) === blob.size)) { u.state = 'queued'; u.uri = null; u.offset = 0; throw mkErr('server', '枠つき画像の到着確認で大きさが合いませんでした。送り直します。'); }
-      return api.call('finishAnnot', { purpose: '複数評価', photoId: photoId, labeledAt: labeledAt, size: blob.size });
+      return api.call('finishAnnot', { purpose: '複数評価用', photoId: photoId, labeledAt: labeledAt, size: blob.size });
     });
   }
 
@@ -472,13 +473,13 @@
       T = annotTarget(p, a);
       var step = a.state === 'sent' ? Promise.resolve() : sendBlob(T, blob);
       return step.then(function () {
-        return api.call('verifyAnnot', { purpose: '複数評価', photoId: p.photoId });
+        return api.call('verifyAnnot', { purpose: '複数評価用', photoId: p.photoId });
       }).then(function (v) {
         if (!(v.exists && Number(v.size) === blob.size)) {
           a.state = 'queued'; a.uri = null; a.offset = 0;
           return store.savePhoto(p).then(function () { throw mkErr('server', '枠つき画像の到着確認で大きさが合いませんでした。送り直します。'); });
         }
-        return api.call('finishAnnot', { purpose: '複数評価', photoId: p.photoId, labeledAt: a.labeledAt, size: blob.size });
+        return api.call('finishAnnot', { purpose: '複数評価用', photoId: p.photoId, labeledAt: a.labeledAt, size: blob.size });
       }).then(function (r) {
         if (p.annot !== a) return null;          // 送っている間に再保存・用途の直しで不要になった。ドライブ側は次の保存か movePhoto が整える
         a.state = 'verified'; a.status = 'sent'; a.driveId = r.fileId || null; a.file = r.annotFile || null; a.err = null;
@@ -689,7 +690,7 @@
     var lp = labelPending(p);
     var cl = cropsLeft(p) + (cropTrashOf(p).length ? 1 : 0);
     var mv = !!p.relocate;       // 用途を直したので、ドライブ側を移すのが残っている
-    var al = annotLeft(p);       // 枠つき画像（複数評価）が未送信
+    var al = annotLeft(p);       // 枠つき画像（複数評価用）が未送信
     return { imgOk: imgOk, labelPending: lp, cropsLeft: cl, annotLeft: al, relocate: mv, waiting: waiting(p), unsent: !imgOk || lp || cl > 0 || al > 0 || mv, failed: !!(p.err || p.labelErr || p.cropErr || p.moveErr || p.annotErr) };
   }
 

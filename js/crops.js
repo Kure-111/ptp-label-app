@@ -1,4 +1,4 @@
-/* 切り出し（設計書 §15.1・§18）。切り出しを作るのは学習用だけ（複数評価・単剤評価は作らない）。ファイル名（薬剤名_面_通し番号）は GAS が振る。保存時に各物体の切り出し計画を即座に立て（plan）、
+/* 切り出し（設計書 §15.1・§18）。切り出しを作るのは学習用だけ（複数評価用・単体評価用は作らない）。ファイル名（薬剤名_面_通し番号）は GAS が振る。保存時に各物体の切り出し計画を即座に立て（plan）、
  * 元画像（EXIF の向き適用後の座標）から余白0・リサイズなしの PNG を裏で順番に作って
  * 端末内の送信待ち（IndexedDB の crops）に入れる。window.PTP.crops
  *
@@ -125,7 +125,7 @@
    * 実際に切り出しが必要な枠は state='building' になり、裏で順番に PNG 化される。
    */
   async function plan(p) {
-    if (!U.hasCrops(p.purpose)) {           // 複数評価・単剤評価: 切り出しは作らない
+    if (!U.hasCrops(p.purpose)) {           // 複数評価用・単体評価用: 切り出しは作らない
       p.crops = [];
       p.cropErr = null;
       return { made: 0, planned: 0, reused: 0, tooLarge: 0, noOriginal: 0, error: 0 };

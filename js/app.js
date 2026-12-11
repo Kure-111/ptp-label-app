@@ -7,8 +7,8 @@
 
   function $(id) { return document.getElementById(id); }
   var PURPOSES = [
-    { k: '複数評価', d: '複数薬剤の精度を測る' },
-    { k: '単剤評価', d: '1薬剤ずつ精度を測る' },
+    { k: '複数評価用', d: '複数薬剤の精度を測る' },
+    { k: '単体評価用', d: '1薬剤ずつ精度を測る' },
     { k: '学習用', d: 'AIに覚えさせる' }
   ];
 
@@ -201,7 +201,7 @@
     if (p.cropErr) return { t: t + ' 失敗・再試行待ち', c: 'err' };
     return { t: t, c: 'busy' };
   }
-  /** 枠つき画像（複数評価）の状態チップ。複数評価でなければ null */
+  /** 枠つき画像（複数評価用）の状態チップ。複数評価用でなければ null */
   function annotStatus(p) {
     var a = sync.annotOf(p);
     if (!p.label || !a) return null;
@@ -232,7 +232,7 @@
     } else {
       html += '<div style="font-size:17px;font-weight:700;margin-top:2px">撮影を始めましょう</div>';
     }
-    html += '<p class="sub" style="margin:8px 0 0">撮ってから、枠と薬剤名をつけ、<b>保存するときに1枚ごとに用途</b>（複数評価・単剤評価・学習用）を選びます。写真は、保存してから送られます。</p></div>';
+    html += '<p class="sub" style="margin:8px 0 0">撮ってから、枠と薬剤名をつけ、<b>保存するときに1枚ごとに用途</b>（複数評価用・単体評価用・学習用）を選びます。写真は、保存してから送られます。</p></div>';
     html += '<button id="btn-camera" class="btn primary block big cam-btn" type="button">' + ICO.cam + '<span>撮影する</span></button>';
     html += '<div style="height:10px"></div><button id="btn-library" class="btn block" type="button">ライブラリから選ぶ</button>';
     var unl = list.filter(function (p) { return !p.label; });
@@ -583,7 +583,7 @@
     html += '<div class="card"><div class="stat-grid"><div class="stat-box"><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">✓ 送信済み（枚）</div></div>';
     html += '<div class="stat-box"><div class="n" style="color:var(--accent)">' + s.unsent + '</div><div class="l">↑ 未送信（枚）</div></div>';
     html += '<div class="stat-box"><div class="n" style="color:' + (s.failed ? 'var(--err)' : 'var(--sub)') + '">' + s.failed + '</div><div class="l">! 失敗・再試行待ち</div></div></div>';
-    html += '<div class="breakdown"><div class="sub"><b>未送信の内訳</b>（1枚の写真は、写真 → 正解 → 切り出し／枠つき の順に送ります）</div><div class="bd-row"><span>写真</span><b>' + s.imgPending + ' 枚</b></div><div class="bd-row"><span>正解データ</span><b>' + s.labelsPending + ' 枚</b></div>' + ((s.cropsTotal || s.cropsPending) ? '<div class="bd-row"><span>切り出し（学習用）</span><b>' + s.cropsPending + ' 個</b></div>' : '') + (s.annotTotal ? '<div class="bd-row"><span>枠つき画像（複数評価）</span><b>' + s.annotPending + ' 枚</b></div>' : '') +
+    html += '<div class="breakdown"><div class="sub"><b>未送信の内訳</b>（1枚の写真は、写真 → 正解 → 切り出し／枠つき の順に送ります）</div><div class="bd-row"><span>写真</span><b>' + s.imgPending + ' 枚</b></div><div class="bd-row"><span>正解データ</span><b>' + s.labelsPending + ' 枚</b></div>' + ((s.cropsTotal || s.cropsPending) ? '<div class="bd-row"><span>切り出し（学習用）</span><b>' + s.cropsPending + ' 個</b></div>' : '') + (s.annotTotal ? '<div class="bd-row"><span>枠つき画像（複数評価用）</span><b>' + s.annotPending + ' 枚</b></div>' : '') +
       (s.cropsTotal ? '<div class="sub" style="margin-top:4px">切り出し 送信済み ' + s.cropsDone + ' ／ 全 ' + s.cropsTotal + ' 個' + (s.cropsSkipped ? '（うち ' + s.cropsSkipped + ' 個はPCで作ります）' : '') + '</div>' : '') + '</div>';
     html += '<div class="bar ' + (s.unsent ? '' : 'ok') + '" role="progressbar" aria-valuenow="' + pct + '" aria-valuemin="0" aria-valuemax="100" aria-label="写真の送信進捗"><i style="width:' + pct + '%"></i></div>';
     html += '<div class="row between sub" style="margin-top:6px"><span>写真 ' + U.fmtBytes(s.bytesSent) + ' / ' + U.fmtBytes(s.bytesTotal) + '</span><span>方式 ' + s.method + (s.method === 'B' ? '（直接）' : '（GAS経由）') + '</span></div>';
@@ -841,7 +841,7 @@
       labeler.onChange = function () { lb.dirty = true; renderPanel(); };
       labeler.onCreate = function (b) {
         lb.dirty = true;
-        if (lb.photo && lb.photo.single && lb.purpose === '単剤評価') { applySingleDrug(b); labeler.draw(); renderPanel(); return; }   // v1.5 以前の端末データ（撮影前に薬剤を選んだ単剤評価）: 薬剤名は自動
+        if (lb.photo && lb.photo.single && lb.purpose === '単体評価用') { applySingleDrug(b); labeler.draw(); renderPanel(); return; }   // v1.5 以前の端末データ（撮影前に薬剤を選んだ単体評価用）: 薬剤名は自動
         openSheet(b);
       };
       labeler.onMode = function (on) { $('lb-draw').setAttribute('aria-pressed', on ? 'true' : 'false'); };
@@ -849,7 +849,7 @@
     return labeler;
   }
 
-  /** 単剤評価: 枠に、撮影前に選んだ薬剤名を入れる */
+  /** 単体評価用: 枠に、撮影前に選んだ薬剤名を入れる */
   function applySingleDrug(b) {
     var d = lb.photo && lb.photo.single;
     if (!d) return;
@@ -872,7 +872,11 @@
     lb.photo = p; lb.dirty = false; lb.undoStack = [];
     var pp = p.purpose ? U.normPurpose(p.purpose) : null;
     if (pp && U.isRetiredPurpose(pp)) pp = null;
-    lb.purpose = pp || (U.PURPOSE_LIST.indexOf(settings.get().lastPurpose) >= 0 ? settings.get().lastPurpose : null);   // 最初の1枚だけ未選択。以降は前の写真と同じ
+    var lastPurpose = U.normPurpose(settings.get().lastPurpose);
+    lb.purpose = pp || (U.PURPOSE_LIST.indexOf(lastPurpose) >= 0 ? lastPurpose : null);
+    var countInput = $('lb-tablet-count');
+    countInput.value = p.label && Number.isSafeInteger(p.label.tabletCount) ? p.label.tabletCount : '';
+    countInput.removeAttribute('aria-invalid');
     updateUndoBtn();
     document.body.classList.add('lb-open');
     $('labeler').hidden = false;
@@ -913,7 +917,7 @@
     if (p.draft) boxes = cloneObjects(p.draft);
     else if (p.label) boxes = cloneObjects(p.label.objects);
     else if (p.single) {
-      // 単剤評価: 自動枠のうち最もそれらしい1つだけ出し、薬剤名は自動で入れる。無ければ枠なし（手で描く）
+      // 単体評価用: 自動枠のうち最もそれらしい1つだけ出し、薬剤名は自動で入れる。無ければ枠なし（手で描く）
       var best = U.pickSingleBox(p.autoBoxes);
       boxes = best ? [{ id: null, x0: best.x0, y0: best.y0, x1: best.x1, y1: best.y1, name: p.single.name, nameSource: p.single.source,
         catalogPriority: p.single.source === 'catalog' ? p.single.priority : null,
@@ -935,7 +939,7 @@
     }
     var firstUnnamed = L.ordered().find(function (b) { return !b.name; });
     if (firstUnnamed && !p.label) L.select(firstUnnamed.id);
-    else if (p.single && !p.label && boxes.length === 1) L.select(L.ordered()[0].id);   // 単剤評価: 枠を選んでおく（フル/断片・表/裏をすぐ押せる）
+    else if (p.single && !p.label && boxes.length === 1) L.select(L.ordered()[0].id);   // 単体評価用: 枠を選んでおく（フル/断片・表/裏をすぐ押せる）
     renderPanel();
   }
 
@@ -963,6 +967,10 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     row.classList.toggle('attn', !lb.purpose);
+    var single = lb.purpose === '単体評価用';
+    $('lb-tablet-count-row').hidden = !single;
+    $('lb-tablet-count').disabled = !single;
+    $('lb-tablet-count').required = single;
     if (lb.photo) $('lb-title').textContent = shortId(lb.photo.photoId) + '・' + (lb.purpose || '用途を選んでください');
   }
   /** 前の写真の薬剤名（重複なし）。この枠と同じ並びの番号の薬剤を先頭にする。勝手に確定はしない（候補の先頭に出すだけ） */
@@ -1030,8 +1038,8 @@
     updateSaveHints(order);
     var html;
     if (!b) {
-      if (lb.purpose === '単剤評価') {
-        html = '<div class="hint"><b style="color:var(--text)">単剤評価</b>　枠 ' + order.length + ' 個<br>' + (order.length === 1 ? '枠をタップすると薬剤名・フル/断片・表/裏を選べます。' : '枠は<b>ちょうど1つ</b>にしてください（ドラッグで描く／枠を選んで削除）。') + '</div>';
+      if (lb.purpose === '単体評価用') {
+        html = '<div class="hint"><b style="color:var(--text)">単体評価用</b>　枠 ' + order.length + ' 個<br>' + (order.length === 1 ? '枠をタップすると薬剤名・フル/断片・表/裏を選べます。' : '枠は<b>ちょうど1つ</b>にしてください（ドラッグで描く／枠を選んで削除）。') + '</div>';
       } else
       html = '<div class="hint"><b style="color:var(--text)">' + order.length + ' 枠</b>（薬剤名あり ' + named + ' ／ 未設定 ' + (order.length - named) + '）<br>' +
         '上の枠一覧または写真上の枠をタップで選択。ドラッグで移動・丸で変形。何もない所をドラッグすると新しい枠。</div>';
@@ -1063,7 +1071,7 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
   }
-  /** 撮影前に薬剤を1つ選ぶ（単剤評価）。選んだら cb({name, source, priority}) */
+  /** 撮影前に薬剤を1つ選ぶ（単体評価用）。選んだら cb({name, source, priority}) */
   function openSheetPick(cb) {
     lb.sheetPick = cb;
     openSheet(null);
@@ -1483,14 +1491,25 @@
     }
     if (!lb.purpose) {
       renderPurpose();
-      toast('この写真の用途（複数評価・単剤評価・学習用）を選んでください', 3600);
+      toast('この写真の用途（複数評価用・単体評価用・学習用）を選んでください', 3600);
       return;
     }
-    if (lb.purpose === '単剤評価' && boxes.length !== 1) {
+    if (lb.purpose === '単体評価用' && boxes.length !== 1) {
       toast(boxes.length === 0
-        ? '単剤評価は、枠がちょうど1つ必要です。ドラッグで1つ描いてください。'
-        : '単剤評価は、枠がちょうど1つだけです（いま ' + boxes.length + ' 個）。薬剤が複数写っているなら用途を「複数評価」か「学習用」に、1つだけなら余分な枠を削除してください。', 6000);
+        ? '単体評価用は、枠がちょうど1つ必要です。ドラッグで1つ描いてください。'
+        : '単体評価用は、枠がちょうど1つだけです（いま ' + boxes.length + ' 個）。薬剤が複数写っているなら用途を「複数評価用」か「学習用」に、1つだけなら余分な枠を削除してください。', 6000);
       return;
+    }
+    var tabletCount = null;
+    if (lb.purpose === '単体評価用') {
+      var countInput = $('lb-tablet-count');
+      tabletCount = countInput.valueAsNumber;
+      if (!countInput.validity.valid || !Number.isSafeInteger(tabletCount)) {
+        countInput.setAttribute('aria-invalid', 'true');
+        toast('写真に写っている錠剤数を0以上の整数で入力してください。', 3600);
+        countInput.focus();
+        return;
+      }
     }
     if (!$('lb-privacy').checked) {
       toast('「患者情報・個人名が写っていない」にチェックを入れてください', 3600);
@@ -1505,7 +1524,7 @@
     await applyPurpose(p, lb.purpose);
     settings.set({ lastPurpose: lb.purpose }, { silent: true });
     p.label = {
-      labeledAt: U.isoLocal(new Date()), noPersonalInfo: true,
+      labeledAt: U.isoLocal(new Date()), noPersonalInfo: true, tabletCount: tabletCount,
       objects: boxes.map(function (b) {
         return { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, name: b.name, nameSource: b.nameSource, catalogPriority: b.catalogPriority, form: b.form, side: b.side, boxSource: b.boxSource, note: b.note || '' };
       })
@@ -1518,7 +1537,7 @@
     var cinfo;
     try { cinfo = await PTP.crops.plan(p); }
     catch (e) { cinfo = PTP.crops.markAllError(p, e); }
-    // 複数評価だけ、枠つき画像（確認用）を作る計画を立てる。ほかの用途なら端末内のものを捨てる（設計書 §20）
+    // 複数評価用だけ、枠つき画像（確認用）を作る計画を立てる。ほかの用途なら端末内のものを捨てる（設計書 §20）
     try { await PTP.annot.plan(p); }
     catch (e) { p.annot = { labelVersion: p.labelVersion, labeledAt: p.label.labeledAt, state: 'skipped', status: 'skipped_error', err: String(e && e.message || e) }; }
     await store.savePhoto(p);
@@ -1616,6 +1635,10 @@
     $('lb-zoomin').addEventListener('click', function () { labeler && labeler.zoomBy(1.5); });
     $('lb-zoomout').addEventListener('click', function () { labeler && labeler.zoomBy(1 / 1.5); });
     $('lb-draw').addEventListener('click', function () { if (labeler) labeler.setDrawMode(!labeler.drawMode); });
+    $('lb-tablet-count').addEventListener('input', function (e) {
+      lb.dirty = true;
+      if (e.target.validity.valid) e.target.removeAttribute('aria-invalid');
+    });
     $('lb-privacy').addEventListener('change', function () {
       if (labeler) updateSaveHints(labeler.ordered());
     });
@@ -1627,7 +1650,7 @@
       renderPurpose();
       if (labeler) {
         var n = labeler.ordered().length;
-        if (lb.purpose === '単剤評価' && n !== 1) toast('単剤評価は、枠がちょうど1つだけです（いま ' + n + ' 個）', 3600);
+        if (lb.purpose === '単体評価用' && n !== 1) toast('単体評価用は、枠がちょうど1つだけです（いま ' + n + ' 個）', 3600);
         renderPanel();
       }
     });

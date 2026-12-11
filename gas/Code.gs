@@ -1,5 +1,5 @@
 /**
- * 薬剤部撮影アプリ  GAS 側（API だけ。画面は GitHub Pages から配信する）  v1.5.0
+ * 薬剤部撮影アプリ  GAS 側（API だけ。画面は GitHub Pages から配信する）  v1.6.0
  *
  * - doPost に text/plain の JSON を受け取る（CORS の事前確認を避けるため）。
  *     {"action":"...", "pass":"合言葉", "appVersion":"1.7.0", ...}
@@ -8,25 +8,25 @@
  *     PASSPHRASE     : 合言葉
  *     ROOT_FOLDER_ID : 保存先ルートフォルダ（PTP撮影データ）の ID。初期設定() で作れる
  *
- * 保存先の構造（設計書 §18）。用途は 学習用 / 複数評価 / 単剤評価 の3つだけ:
+ * 保存先の構造（設計書 §18）。用途は 学習用 / 複数評価用 / 単体評価用 の3つだけ:
  *   PTP撮影データ/学習用/元画像/{写真ID}.jpg
  *   PTP撮影データ/学習用/切り出し/{薬剤名}_{表|裏}_{通し番号3桁}.png      ← 枠ごとの切り出し（学習用だけ）
  *   PTP撮影データ/学習用/labels.json
- *   PTP撮影データ/複数評価/元画像/{写真ID}.jpg , labels.json              ← 切り出しは作らない
- *   PTP撮影データ/複数評価/枠つき/{写真ID}.jpg                              ← 枠・番号・薬剤名を描き込んだ確認用の画像（複数評価だけ。設計書 §20）
- *   PTP撮影データ/単剤評価/元画像/{薬剤名}_{表|裏}_{通し番号3桁}.jpg , labels.json
+ *   PTP撮影データ/複数評価用/元画像/{写真ID}.jpg , labels.json              ← 切り出しは作らない
+ *   PTP撮影データ/複数評価用/枠つき/{写真ID}.jpg                              ← 枠・番号・薬剤名を描き込んだ確認用の画像（複数評価用だけ。設計書 §20）
+ *   PTP撮影データ/単体評価用/元画像/{薬剤名}_{表|裏}_{錠剤数}錠_{通し番号3桁}.jpg , labels.json
  *
  * アクション:
  *   ping                  合言葉と保存先の確認
  *   createUploadSession   方式B: 写真1枚専用の resumable 送り先 URL を発行（本体は iPhone から直接送る）
  *   uploadBase64          方式A: 写真を base64 のかけらで受け取り、Drive へ中継する
- *   saveLabel             1枚ぶんの正解を 用途/labels.json に追加または置き換え（単剤評価は元画像を 薬剤名_面_番号 に改名）
+ *   saveLabel             1枚ぶんの正解を 用途/labels.json に追加または置き換え（単体評価用は元画像を 薬剤名_面_番号 に改名）
  *   verifyFile            到着確認（写真: 存在と大きさ／正解: labels.json に載っているか）
  *   createCropUpload      方式B: 切り出し PNG の送り先を発行（学習用/切り出し/。通し番号はここで振る）
  *   uploadCropBase64      方式A: 切り出し PNG を base64 のかけらで中継
  *   verifyCrop            切り出しの到着確認（存在・大きさ・ファイルID）
  *   movePhoto             用途を直した写真を、古い用途から外す（写真を新しい用途の元画像へ移し、古い正解と切り出し・枠つきを消す）。新しい用途の正解は、このあと saveLabel で入れる
- *   createAnnotUpload     方式B: 枠つき画像（複数評価/枠つき/{写真ID}.jpg）の送り先を発行（同じ名前が既にあれば、古いほうはゴミ箱へ）
+ *   createAnnotUpload     方式B: 枠つき画像（複数評価用/枠つき/{写真ID}.jpg）の送り先を発行（同じ名前が既にあれば、古いほうはゴミ箱へ）
  *   uploadAnnotBase64     方式A: 枠つき画像を base64 のかけらで中継
  *   verifyAnnot           枠つき画像の到着確認（存在・大きさ・ファイルID）
  *   finishAnnot           届いた枠つき画像を labels.json のその写真の件に記録（annot_file・annot_drive_id・annot_labeled_at・annot_status）
@@ -36,21 +36,21 @@
  * エディタから手動で実行する関数: 初期設定 / 移行の下見 / 旧構造から移行
  */
 
-var VERSION = '1.5.0';
-var MIN_APP_VERSION = '1.7.0';
+var VERSION = '1.6.0';
+var MIN_APP_VERSION = '1.8.0';
 var ROOT_NAME = 'PTP撮影データ';
 var DIR_IMAGES = '元画像';
 var DIR_CROPS = '切り出し';        // 学習用だけにある
-var DIR_ANNOT = '枠つき';          // 複数評価だけにある（枠つき画像）
+var DIR_ANNOT = '枠つき';          // 複数評価用だけにある（枠つき画像）
 var LABELS_NAME = 'labels.json';
 var CROP_MARK = 'ptp-capture-crop';   // アプリが作った切り出しの印（Drive の説明欄）。trashFiles はこの印があるものしか消さない
 var ANNOT_MARK = 'ptp-capture-annot'; // アプリが作った枠つき画像の印（Drive の説明欄）。movePhoto はこの印があるものしか消さない
 var SIDES = ['表', '裏'];
 var FORMS = ['フル', '断片'];
-var PURPOSES = ['学習用', '複数評価', '単剤評価'];
+var PURPOSES = ['学習用', '複数評価用', '単体評価用'];
 var PURPOSE_LEARN = '学習用';
-var PURPOSE_SINGLE = '単剤評価';
-var PURPOSE_MULTI = '複数評価';
+var PURPOSE_SINGLE = '単体評価用';
+var PURPOSE_MULTI = '複数評価用';
 var FAIL_LIMIT = 20;          // 10 分間にこの回数を超えて失敗したら一時拒否
 var FAIL_WINDOW_SEC = 600;
 var TZ = 'Asia/Tokyo';
@@ -59,7 +59,8 @@ var LABELS_SCHEMA = 2;
 // 旧構造（v1.2.0 まで）の名前。移行にだけ使う
 var OLD_DIR_PHOTOS = '元写真';
 var OLD_DIR_CROPS = '薬剤別';
-var OLD_PURPOSE_TARGET = { '未定': '複数評価', '評価用': '複数評価', '複数評価': '複数評価', '単剤評価': '単剤評価', '学習用': '学習用' };
+var LEGACY_PURPOSE_FOLDERS = { '複数評価用': '複数評価', '単体評価用': '単剤評価' };
+var OLD_PURPOSE_TARGET = { '未定': '複数評価用', '複数評価': '複数評価用', '単剤評価': '単体評価用', '評価用': '複数評価用', '複数評価用': '複数評価用', '単体評価用': '単体評価用', '学習用': '学習用' };
 
 // ---------------------------------------------------------------- 入口
 
@@ -184,8 +185,9 @@ function checkApp_(body) {
 
 function checkPurpose_(purpose) {
   purpose = String(purpose == null ? '' : purpose);
-  if (purpose === '評価用') purpose = '複数評価';        // 旧い用途名は複数評価に読み替える（未定は受け付けない）
-  if (PURPOSES.indexOf(purpose) < 0) throw err_('bad_request', '用途が不正です（学習用・複数評価・単剤評価のどれか）。');
+  if (purpose === '評価用' || purpose === LEGACY_PURPOSE_FOLDERS[PURPOSE_MULTI]) purpose = PURPOSE_MULTI;
+  if (purpose === LEGACY_PURPOSE_FOLDERS[PURPOSE_SINGLE]) purpose = PURPOSE_SINGLE;
+  if (PURPOSES.indexOf(purpose) < 0) throw err_('bad_request', '用途が不正です（学習用・複数評価用・単体評価用のどれか）。');
   return purpose;
 }
 function checkPhotoId_(id) {
@@ -261,18 +263,18 @@ function readmeText_() {
   return [
     'PTP撮影データ（薬剤部撮影アプリが作るフォルダ）',
     '',
-    '用途は 学習用 / 複数評価 / 単剤評価 の3つ。撮影の前に決め、後から変えない（評価集合を混ぜないため）。',
+    '用途は 学習用 / 複数評価用 / 単体評価用 の3つ。写真を保存するときに選ぶ。',
     '',
     '構成:',
     '  学習用/元画像/{写真ID}.jpg                          撮ったままの写真（無加工 JPEG。EXIF の向きは未適用）',
     '  学習用/切り出し/{薬剤名}_{表|裏}_{通し番号3桁}.png    枠ごとの切り出し（アプリが撮影の場で作って送る。余白0・リサイズなし・PNG）',
     '  学習用/labels.json                                  学習用の全写真の正解（1ファイル）',
-    '  複数評価/元画像/{写真ID}.jpg , 複数評価/labels.json   複数薬剤の評価用。切り出しは作らない',
-    '  複数評価/枠つき/{写真ID}.jpg                          枠・番号・薬剤名・表/裏・フル/断片を描き込んだ確認用の画像（長辺2000px。元画像と labels.json は変えない。学習には使わない）',
-    '  単剤評価/元画像/{薬剤名}_{表|裏}_{通し番号3桁}.jpg , 単剤評価/labels.json   1枚に1薬剤だけの評価用。切り出しは作らない',
+    '  複数評価用/元画像/{写真ID}.jpg , 複数評価用/labels.json   複数薬剤の評価用。切り出しは作らない',
+    '  複数評価用/枠つき/{写真ID}.jpg                          枠・番号・薬剤名・表/裏・フル/断片を描き込んだ確認用の画像（長辺2000px。元画像と labels.json は変えない。学習には使わない）',
+    '  単体評価用/元画像/{薬剤名}_{表|裏}_{錠剤数}錠_{通し番号3桁}.jpg , 単体評価用/labels.json   1枚に1薬剤だけの評価用。切り出しは作らない',
     '',
     '薬剤名は一覧の表記そのまま（「/」などファイル名に使えない文字は全角に置換）。一覧に無い名前は「【一覧外】名前」。',
-    '通し番号は「同じ薬剤名・同じ面」の中で 001 から（切り出しと単剤評価の写真は別々に数える）。',
+    '通し番号は同じファイル名の基部ごとに 001 から（単体評価用は錠剤数も含む）。',
     'フル/断片 はフォルダにもファイル名にも入れず、labels.json の各物体の form に記録する。',
     '',
     'labels.json: {schema_version, purpose, updated_at, photo_count, photos:[写真ごとのエントリ]}',
@@ -293,11 +295,36 @@ function purposePath_(purpose) { return purpose; }
 function imagePath_(purpose, name) { return purpose + '/' + DIR_IMAGES + '/' + name; }
 function cropPath_(name) { return PURPOSE_LEARN + '/' + DIR_CROPS + '/' + name; }
 
-/** 用途のフォルダ（元画像、学習用は切り出し、複数評価は枠つきも）。無ければ作る。ID は 6 時間キャッシュ */
+/** 用途のフォルダ（元画像、学習用は切り出し、複数評価用は枠つきも）。無ければ作る。ID は 6 時間キャッシュ */
+function currentPurposeFolder_(root, purpose) {
+  var oldName = LEGACY_PURPOSE_FOLDERS[purpose];
+  var current = root.getFoldersByName(purpose);
+  var old = oldName && root.getFoldersByName(oldName);
+  if (!old || !old.hasNext()) return current.hasNext() ? current.next() : root.createFolder(purpose);
+  if (current.hasNext()) throw err_('server', '新旧の用途フォルダが両方あります。統合するフォルダを確認してください。');
+  var dir = old.next();
+  if (old.hasNext()) throw err_('server', '旧用途フォルダが複数あります。移行するフォルダを確認してください。');
+  var labels = findFiles_(dir, LABELS_NAME);
+  if (labels.length > 1) throw err_('server', '旧用途フォルダに labels.json が複数あります。');
+  if (labels.length) {
+    var data = readLabels_(labels[0], purpose);
+    data.photos.forEach(function (entry) {
+      entry.purpose = purpose;
+      ['image', 'annot_file'].forEach(function (key) {
+        var path = entry[key];
+        if (typeof path === 'string' && path.indexOf(oldName + '/') === 0) entry[key] = purpose + path.slice(oldName.length);
+      });
+    });
+    writeLabels_(labels[0], data, purpose);
+  }
+  dir.setName(purpose);
+  return dir;
+}
+
 function purposeDirs_(props, purpose) {
   purpose = checkPurpose_(purpose);
   var cache = CacheService.getScriptCache();
-  var key = 'pd2:' + purpose;
+  var key = 'pd3:' + purpose;
   var hit = cache.get(key);
   if (hit) {
     try {
@@ -312,7 +339,7 @@ function purposeDirs_(props, purpose) {
   }
   return withLock_(function () {
     var root = getRoot_(props);
-    var dir = childFolder_(root, purpose);
+    var dir = currentPurposeFolder_(root, purpose);
     var images = childFolder_(dir, DIR_IMAGES);
     var crops = purpose === PURPOSE_LEARN ? childFolder_(dir, DIR_CROPS) : null;
     var annot = purpose === PURPOSE_MULTI ? childFolder_(dir, DIR_ANNOT) : null;
@@ -362,7 +389,7 @@ function baseName_(drug, source, side) {
  * 通し番号を振って、まだ無い名前を返す。同じ薬剤名・同じ面の中で 001 から。LockService の中で行う。
  * 採番表はその用途の labels.json の `numbering`（{ "<薬剤名>_<面>": 最後に振った番号 }）に持つ（Script Properties は使わない）。
  * 表の番号の次から数え、フォルダに同じ名前が既にあれば飛ばす（表が失われても重複しない）。
- * 切り出し（.png）は 学習用/切り出し、単剤評価の元画像（.jpg）は 単剤評価/元画像 の中で数える。
+ * 切り出し（.png）は 学習用/切り出し、単体評価用の元画像（.jpg）は 単体評価用/元画像 の中で数える。
  */
 function assignName_(pd, purpose, base, ext) {
   var folder = (ext === '.png') ? pd.crops : pd.images;
@@ -446,7 +473,7 @@ function getFileSafe_(id) {
   } catch (ex) { return null; }
 }
 
-/** 元画像（写真ID.jpg）。単剤評価は 薬剤名_面_番号 に改名済みのことがあるので、台帳のファイルIDからも探す */
+/** 元画像（写真ID.jpg）。単体評価用は 薬剤名_面_番号 に改名済みのことがあるので、台帳のファイルIDからも探す */
 function findImage_(pd, purpose, photoId, labelsObj) {
   var fresh = findFiles_(pd.images, photoId + '.jpg');
   if (fresh.length) return fresh[0];
@@ -459,19 +486,24 @@ function findImage_(pd, purpose, photoId, labelsObj) {
 }
 
 /**
- * 元画像の置き場所を決める。単剤評価は {薬剤名}_{表|裏}_{通し番号3桁}.jpg に改名する（同じ薬剤・面のままの保存し直しは、いまの名前を保つ）。
+ * 元画像の置き場所を決める。単体評価用は {薬剤名}_{表|裏}_{通し番号3桁}.jpg に改名する（同じ薬剤・面のままの保存し直しは、いまの名前を保つ）。
  * 戻り値: {file(null かも), path}
  */
-function placeImage_(pd, purpose, photoId, entry, prev) {
+function placeImage_(pd, purpose, photoId, entry, prev, preserveUnknownCount) {
   var fresh = findFiles_(pd.images, photoId + '.jpg');
   var file = fresh.length ? fresh[0] : null;
   if (purpose !== PURPOSE_SINGLE) {
     return { file: file, path: imagePath_(purpose, photoId + '.jpg') };
   }
   var objs = entry.objects;
-  if (!Array.isArray(objs) || objs.length !== 1) throw err_('bad_request', '単剤評価は物体を1つだけにしてください。');
+  if (!Array.isArray(objs) || objs.length !== 1) throw err_('bad_request', '単体評価用は物体を1つだけにしてください。');
   var o = objs[0] || {};
   var base = baseName_(o.name, o.name_source, o.side);
+  if (Number.isSafeInteger(entry.tablet_count) && entry.tablet_count >= 0) {
+    base += '_' + entry.tablet_count + '錠';
+  } else if (!preserveUnknownCount) {
+    throw err_('bad_request', '写真に写っている錠剤数を0以上の整数で指定してください。');
+  }
   var prevFile = (prev && prev.drive) ? getFileSafe_(prev.drive.image_id) : null;
   if (file) {
     var name = assignName_(pd, purpose, base, '.jpg');     // 新しく届いた写真
@@ -489,7 +521,7 @@ function placeImage_(pd, purpose, photoId, entry, prev) {
 }
 
 /**
- * 複数評価の件に、枠つき画像の記録（annot_file・annot_drive_id・annot_labeled_at・annot_status）を入れる。
+ * 複数評価用の件に、枠つき画像の記録（annot_file・annot_drive_id・annot_labeled_at・annot_status）を入れる。
  * 保存し直しのとき、前の件の drive_id・labeled_at を引き継ぐ。annot_status は GAS が決める:
  *   sent = 前の件の枠つきが、この版の正解（labeled_at が同じ）から作られたもの／ pending = まだ（作成中・送信待ち。古い画像が残っていることもある）／
  *   skipped_*（アプリが「端末に画像が無い」「描画に失敗」と知らせたとき。PC の道具で補う）
@@ -512,7 +544,8 @@ function saveLabel_(props, body) {
   var entry;
   try { entry = JSON.parse(text); } catch (ex) { throw err_('bad_request', 'JSON として読めません。'); }
   if (!entry || typeof entry !== 'object' || entry.photo_id !== photoId) throw err_('bad_request', 'photo_id が一致しません。');
-  if (entry.purpose !== purpose) throw err_('bad_request', 'purpose が一致しません。');
+  if (checkPurpose_(entry.purpose) !== purpose) throw err_('bad_request', 'purpose が一致しません。');
+  entry.purpose = purpose;
   var pd = purposeDirs_(props, purpose);
   return withLock_(function () {
     var file = labelsFile_(pd, purpose);
@@ -788,11 +821,11 @@ function trashCropIds_(pd, ids) {
   return { trashed: trashed, rejected: rejected };
 }
 
-// ---------------------------------------------------------------- 枠つき画像（複数評価/枠つき/。v1.5.0）
+// ---------------------------------------------------------------- 枠つき画像（複数評価用/枠つき/。v1.5.0）
 
 function checkAnnotPurpose_(body) {
   var purpose = checkPurpose_(body.purpose);
-  if (purpose !== PURPOSE_MULTI) throw err_('bad_request', '枠つき画像を作るのは複数評価だけです。');
+  if (purpose !== PURPOSE_MULTI) throw err_('bad_request', '枠つき画像を作るのは複数評価用だけです。');
   return purpose;
 }
 function annotName_(photoId) { return photoId + '.jpg'; }
@@ -858,7 +891,7 @@ function finishAnnot_(props, body) {
   });
 }
 
-/** 写真の枠つき画像をごみ箱へ（用途を複数評価から直したとき）。説明欄の印があり、枠つきフォルダの配下にあるものだけ。戻り値: ごみ箱へ送った数 */
+/** 写真の枠つき画像をごみ箱へ（用途を複数評価用から直したとき）。説明欄の印があり、枠つきフォルダの配下にあるものだけ。戻り値: ごみ箱へ送った数 */
 function trashAnnot_(pd, photoId, entry) {
   var n = 0, done = {};
   var cands = findFiles_(pd.annot, annotName_(photoId));
@@ -898,9 +931,9 @@ function listLabels_(props, body) {
 /**
  * 写真1枚の用途を、from から to へ直す前半。body: photoId, fromPurpose, toPurpose, trashIds(省略可)
  *  1. 古い切り出し（古い正解に載っている crop_drive_id と、アプリが知っている trashIds。どちらも切り出しの印がある物だけ）をゴミ箱へ
- *  2. 元画像を to/元画像/{写真ID}.jpg へ移す（from の中を、写真ID.jpg か古い正解のファイルIDから探す。単剤評価の 薬剤名_面_番号 も写真ID.jpg に戻す）
+ *  2. 元画像を to/元画像/{写真ID}.jpg へ移す（from の中を、写真ID.jpg か古い正解のファイルIDから探す。単体評価用の 薬剤名_面_番号 も写真ID.jpg に戻す）
  *  3. from/labels.json から、その写真の件を消す
- * 新しい用途の正解は、アプリがこのあと saveLabel で入れる（単剤評価は、そのとき薬剤名_面_番号 に改名する）。
+ * 新しい用途の正解は、アプリがこのあと saveLabel で入れる（単体評価用は、そのとき薬剤名_面_番号 に改名する）。
  * 途中で止まっても、もう一度呼べば続きから進む（移し済み・消し済みでも壊れない）。
  * 応答: {imageFound, entryRemoved, trashed}
  */
@@ -925,7 +958,7 @@ function movePhoto_(props, body) {
     }
     var trashed = [];
     if (cropIds.length) trashed = trashCropIds_(purposeDirs_(props, PURPOSE_LEARN), Array.from(new Set(cropIds))).trashed;
-    // 1b. 枠つき画像（複数評価から出すとき。印と配下を確かめたものだけ）
+    // 1b. 枠つき画像（複数評価用から出すとき。印と配下を確かめたものだけ）
     var annotTrashed = 0;
     if (from === PURPOSE_MULTI && pdFrom.annot) annotTrashed = trashAnnot_(pdFrom, photoId, entry);
     // 2. 元画像
@@ -1017,9 +1050,9 @@ function 初期設定() {
 
 /**
  * 旧構造（v1.2.0 まで: 元写真/{用途}/{日付_Snn}/{images,labels,png,session.json} と 薬剤別/{薬剤名}/{形}/{用途}/）を新構造へ移す。
- *   用途 未定・評価用・複数評価 → 複数評価、単剤評価 → 単剤評価、学習用 → 学習用
+ *   用途 未定・評価用・複数評価用 → 複数評価用、単体評価用 → 単体評価用、学習用 → 学習用
  *   元画像は 移動（コピーでない）。写真ごとの正解JSONは 用途/labels.json にまとめる。
- *   複数評価・単剤評価では切り出しを持たないので、旧切り出しと、空になった旧フォルダはゴミ箱へ（完全削除はしない）。
+ *   複数評価用・単体評価用では切り出しを持たないので、旧切り出しと、空になった旧フォルダはゴミ箱へ（完全削除はしない）。
  *   学習用の旧切り出しは 学習用/切り出し/ へ移して 薬剤名_面_番号 に改名する。
  * 先に 移行の下見() で、何をどこへ動かし何をゴミ箱へ送るかを見る（何も変更しない）。
  * 二重に実行しても壊れない（移行済みのものは旧構造に残っていないので、何もしない）。
@@ -1118,7 +1151,7 @@ function migrate_(dry) {
     }
   }
 
-  // --- 3. 薬剤別/ の旧切り出し。学習用で 学習用/切り出し/ へ移していないもの以外（旧 未定・評価用・複数評価・単剤評価）はゴミ箱へ
+  // --- 3. 薬剤別/ の旧切り出し。学習用で 学習用/切り出し/ へ移していないもの以外（旧 未定・評価用・複数評価用・単体評価用）はゴミ箱へ
   var it1 = root.getFoldersByName(OLD_DIR_CROPS);
   if (it1.hasNext() && !rep.counts.timeout) {
     var oldCrops = it1.next();
@@ -1217,7 +1250,7 @@ function migratePhoto_(props, dry, rep, log, c) {
   else log('    元画像なし（移動済みか未送信）。正解だけ取り込みます。');
   log('    正解を ' + c.target + '/labels.json へ取り込み、旧正解JSONをゴミ箱へ');
   if (c.target === PURPOSE_SINGLE && nobj !== 1) {
-    log('    ★ 単剤評価なのに物体が ' + nobj + ' 個。移さずに残します（要確認）。');
+    log('    ★ 単体評価用なのに物体が ' + nobj + ' 個。移さずに残します（要確認）。');
     rep.counts.skipped++; rep.counts.photos--; return;
   }
   var crops = [];
@@ -1276,7 +1309,7 @@ function migratePhoto_(props, dry, rep, log, c) {
     withLock_(function () {
     var file = labelsFile_(pd, c.target);
     var data = readLabels_(file, c.target);
-    var placed = (c.target === PURPOSE_SINGLE) ? placeImage_(pd, c.target, photoId, entry, null) : { file: imgPlaced, path: imagePath_(c.target, photoId + '.jpg') };
+    var placed = (c.target === PURPOSE_SINGLE) ? placeImage_(pd, c.target, photoId, entry, null, true) : { file: imgPlaced, path: imagePath_(c.target, photoId + '.jpg') };
     entry.image = placed.path;
     entry.drive = { image_id: placed.file ? placed.file.getId() : null, json_size: entrySize_(entry), saved_at: nowIso_() };
     var idx = indexOfPhoto_(data, photoId);
@@ -1294,7 +1327,7 @@ function migratePhoto_(props, dry, rep, log, c) {
   rep.counts.label_files_trashed++;
 }
 
-/** 写真だけ（正解なし）を移す。単剤評価は 薬剤名 が分からないので写真ID のまま */
+/** 写真だけ（正解なし）を移す。単体評価用は 薬剤名 が分からないので写真ID のまま */
 function moveImage_(props, target, im, log, rep) {
   var pd = purposeDirs_(props, target);
   var ex = findFiles_(pd.images, im.getName());
@@ -1328,7 +1361,7 @@ function convertEntry_(j, c, cropInfo) {
         n.crop_status = (typeof o.crop_status === 'string' && o.crop_status.indexOf('skipped_') === 0) ? o.crop_status : 'pending';
       }
     } else {
-      delete n.crop_file; delete n.crop_drive_id; delete n.crop_status;      // 複数評価・単剤評価は切り出しを持たない
+      delete n.crop_file; delete n.crop_drive_id; delete n.crop_status;      // 複数評価用・単体評価用は切り出しを持たない
     }
     return n;
   });

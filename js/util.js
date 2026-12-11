@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var PTP = (window.PTP = window.PTP || {});
-  PTP.VERSION = '1.7.0';
+  PTP.VERSION = '1.8.0';
 
   function pad(n, w) {
     var s = String(n);
@@ -120,7 +120,7 @@
 
   // ------------------------------------------------------------ 切り出し・ドライブの構造（設計書 §18）
   var CROP_MAX_PIXELS = 16000000;      // これを超える枠は切り出さない（iPhone のキャンバス上限 約1,680万画素）
-  var PURPOSE_LIST = ['複数評価', '単剤評価', '学習用'];   // 用途は3つだけ（v1.5.0 で 未定 を廃止）
+  var PURPOSE_LIST = ['複数評価用', '単体評価用', '学習用'];   // 用途は3つだけ（v1.5.0 で 未定 を廃止）
   var CROP_PREFIX = '学習用/切り出し/';                     // 切り出しの置き場（学習用だけ）
   var FULLWIDTH = { '/': '／', '\\': '＼', ':': '：', '*': '＊', '?': '？', '"': '＂', '<': '＜', '>': '＞', '|': '｜' };
 
@@ -137,22 +137,22 @@
     if (!n) n = '名称なし';
     return source === 'free' ? '【一覧外】' + n : n;
   }
-  /** 用途名。旧名（評価用）は 複数評価 に読み替える。端末内に旧名のデータが残っていても同じ扱いにする */
-  var LEGACY_PURPOSES = { '評価用': '複数評価' };
+  /** 用途名。旧名（評価用）は 複数評価用 に読み替える。端末内に旧名のデータが残っていても同じ扱いにする */
+  var LEGACY_PURPOSES = { '評価用': '複数評価用', '複数評価': '複数評価用', '単剤評価': '単体評価用' };
   function normPurpose(p) { return Object.prototype.hasOwnProperty.call(LEGACY_PURPOSES, p) ? LEGACY_PURPOSES[p] : p; }
   /** 廃止された用途（未定 など）。端末内に残っていても送らず、保留にする */
   function isRetiredPurpose(p) { return !!p && PURPOSE_LIST.indexOf(normPurpose(p)) < 0; }   // 用途がまだ無い（null。撮影後に保存で選ぶ）のは廃止ではない
   /** 切り出しを作る用途か（学習用だけ） */
   function hasCrops(p) { return normPurpose(p) === '学習用'; }
-  /** 元画像の、ドライブのルートからの相対パス（正解JSONの image）。単剤評価の本当の名前（薬剤名_面_番号）は GAS が決めて書き換える */
+  /** 元画像の、ドライブのルートからの相対パス（正解JSONの image）。単体評価用の本当の名前（薬剤名_面_番号）は GAS が決めて書き換える */
   function imagePath(purpose, photoId) { return normPurpose(purpose) + '/元画像/' + photoId + '.jpg'; }
-  /** 正解JSON の scene。単剤評価だけ「単剤」、ほかは「複数」 */
-  function sceneOf(purpose) { return normPurpose(purpose) === '単剤評価' ? '単剤' : '複数'; }
+  /** 正解JSON の scene。単体評価用だけ「単剤」、ほかは「複数」 */
+  function sceneOf(purpose) { return normPurpose(purpose) === '単体評価用' ? '単剤' : '複数'; }
   /** 切り出しのファイル名（学習用/切り出し/…）。形が違うもの（旧構造の薬剤別/… など）は捨てる。通し番号は GAS が振るので、送るまでは null */
   function normCropFile(f) {
     return (typeof f === 'string' && f.indexOf(CROP_PREFIX) === 0) ? f : null;
   }
-  /** 単剤評価で自動枠から「最もそれらしい1つ」を選ぶ。score（枠の中の塗りつぶし率）× 面積。無ければ null */
+  /** 単体評価用で自動枠から「最もそれらしい1つ」を選ぶ。score（枠の中の塗りつぶし率）× 面積。無ければ null */
   function pickSingleBox(boxes) {
     var best = null, bs = -1;
     (boxes || []).forEach(function (b) {

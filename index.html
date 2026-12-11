@@ -72,9 +72,13 @@
   <div class="lb-panel" id="lb-panel"></div>
   <div class="lb-purpose" id="lb-purpose" role="group" aria-label="この写真の用途">
     <span class="lb-purpose-t" id="lb-purpose-t">用途</span>
-    <button type="button" class="lb-p" data-lbp="複数評価" aria-pressed="false">複数評価</button>
-    <button type="button" class="lb-p" data-lbp="単剤評価" aria-pressed="false">単剤評価</button>
+    <button type="button" class="lb-p" data-lbp="複数評価用" aria-pressed="false">複数評価用</button>
+    <button type="button" class="lb-p" data-lbp="単体評価用" aria-pressed="false">単体評価用</button>
     <button type="button" class="lb-p" data-lbp="学習用" aria-pressed="false">学習用</button>
+  </div>
+  <div id="lb-tablet-count-row" hidden>
+    <label class="field" for="lb-tablet-count">写真に写っている錠剤数（必須）</label>
+    <input type="number" name="tablet_count" id="lb-tablet-count" min="0" max="9007199254740991" step="1" inputmode="numeric" disabled>
   </div>
   <div class="lb-foot">
     <label class="check" for="lb-privacy"><input type="checkbox" id="lb-privacy"><span>患者情報・個人名が写っていない</span></label>

@@ -81,7 +81,7 @@
           db.createObjectStore('crops', { keyPath: 'key' });        // 送信待ちの切り出し PNG
         }
         if (ev.oldVersion < 3) {
-          db.createObjectStore('annots', { keyPath: 'photoId' });   // 送信待ちの枠つき画像（複数評価。JPEG。v1.7.0）
+          db.createObjectStore('annots', { keyPath: 'photoId' });   // 送信待ちの枠つき画像（複数評価用。JPEG。v1.7.0）
         }
       };
       req.onsuccess = function () { resolve(req.result); };
@@ -114,7 +114,7 @@
         return Promise.all([tx('photos', 'readonly', function (s) { return s.getAll(); }),
                             tx('sessions', 'readonly', function (s) { return s.getAll(); })]);
       }).then(function (r) {
-        // 旧い用途名（評価用）で端末内に残っているデータは、複数評価 として扱う。
+        // 旧い用途名（評価用）で端末内に残っているデータは、複数評価用 として扱う。
         // 切り出しのファイル名は GAS が通し番号を振って決める（v1.5.0）。旧構造の名前は捨てて、送るときに付け直す
         r[0].forEach(function (p) {
           p.purpose = p.purpose ? U.normPurpose(p.purpose) : null;   // v1.6.0: 撮影のときは用途が無い（保存で選ぶ）
