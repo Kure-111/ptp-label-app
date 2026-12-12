@@ -141,6 +141,20 @@
     sessions: function () { return Array.from(sessions.values()).sort(function (a, b) { return b.startedMs - a.startedMs; }); },
     session: function (key) { return sessions.get(key) || null; },
 
+    // 原本と復旧用メタデータは一緒に確定する。既存ストアをそのまま使う。
+    addOriginal: function (p, blob) {
+      return open().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          var t = db.transaction(['blobs', 'photos'], 'readwrite');
+          t.onabort = function () { reject(t.error || new Error('abort')); };
+          t.oncomplete = function () { photos.set(p.photoId, p); resolve(); };
+          try {
+            t.objectStore('blobs').add({ photoId: p.photoId, blob: blob });
+            t.objectStore('photos').add(p);
+          } catch (e) { t.abort(); reject(e); }
+        });
+      });
+    },
     savePhoto: function (p) {
       photos.set(p.photoId, p);
       return tx('photos', 'readwrite', function (s) { return s.put(p); }).then(function () {

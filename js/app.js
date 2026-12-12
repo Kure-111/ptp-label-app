@@ -92,6 +92,10 @@
     return '<button type="button" class="drug' + (cls ? ' ' + cls : '') + '" ' + attrs + '>' +
       (tag ? '<span class="tag">' + tag + '</span>' : '') + '<span>' + esc(label) + '</span></button>';
   }
+  function catalogRow(d) {
+    if (!d.rowHtml) d.rowHtml = buildDrugRowHtml(d.label, d.is41 ? '★ 評価' : '', 'data-kind="catalog" data-p="' + d.priority + '"');
+    return d.rowHtml;
+  }
   function loadDrugs() {
     return fetch('drug_list.json', { cache: 'no-cache' }).then(function (r) {
       if (!r.ok) throw new Error('drug_list.json ' + r.status);
@@ -103,7 +107,7 @@
         return {
           priority: d.priority, label: d.label, cohort: d.cohort, is41: is41,
           n: n, kana: U.foldDrugKana(n),
-          rowHtml: buildDrugRowHtml(d.label, is41 ? '★ 評価' : '', 'data-kind="catalog" data-p="' + d.priority + '"')
+          rowHtml: null
         };
       });
       DRUGS.sort(function (a, b) { return a.priority - b.priority; });
@@ -112,7 +116,7 @@
       for (var i = 0; i < DRUGS.length; i++) {
         var d = DRUGS[i];
         DRUG_BY_P[d.priority] = d;
-        if (d.is41) eval41.push(d.rowHtml);
+        if (d.is41) eval41.push(catalogRow(d));
       }
       DRUG_41_HTML = eval41.join('');
       var allTab = document.querySelector('#sheet-tabs [data-sfilter="all"]');
@@ -229,6 +233,17 @@
       '<br><button type="button" class="btn small setup-action" data-setup-open aria-haspopup="dialog">合言葉リンクを取り込む</button>');
   }
 
+  function captureState(p) {
+    var s = sync.photoState(p);
+    if (s.held) return '保留';
+    if (p.draft) return '下書き';
+    if (!p.label) return '未保存';
+    if (s.unsent) return s.failed ? '再試行待ち' : '未送信';
+    if ((p.annot && p.annot.state === 'skipped') ||
+        (p.crops || []).some(function (c) { return c.state === 'skipped'; })) return '要確認';
+    return '到着済み';
+  }
+
   function renderCapture() {
     var v = $('view-capture');
     var sess = activeSession();
@@ -242,8 +257,7 @@
       html += '<div style="font-size:17px;font-weight:700;margin-top:2px">撮影を始めましょう</div>';
     }
     html += '<p class="sub" style="margin:8px 0 0">撮ってから、枠と薬剤名をつけ、<b>保存するときに1枚ごとに用途</b>（複数評価用・単体評価用・学習用）を選びます。写真は、保存してから送られます。</p></div>';
-    html += '<button id="btn-camera" class="btn primary block big cam-btn" type="button">' + ICO.cam + '<span>撮影する</span></button>';
-    html += '<div style="height:10px"></div><button id="btn-library" class="btn block" type="button">ライブラリから選ぶ</button>';
+    html += '<button id="btn-library" class="btn block" type="button">ライブラリから選ぶ</button>';
     var unl = list.filter(function (p) { return !p.label; });
     if (unl.length) {
       html += bannerHtml('info', '保存していない写真が <b>' + unl.length + '</b> 枚あります（保存するまで送られません）。<br><a data-open="' + unl[0].photoId + '" role="button" tabindex="0">最初の1枚を開く ›</a>', 'margin-top:14px');
@@ -251,11 +265,13 @@
     if (list.length) {
       html += '<h3>最近の写真</h3><div class="thumbs" role="list">';
       list.slice(0, 10).forEach(function (p) {
-        var lbl = shortId(p.photoId) + '、' + (p.label ? p.label.objects.length + '枠' : '保存前');
-        html += '<button type="button" class="t" data-open="' + p.photoId + '"' + bgStyle(p) + ' aria-label="' + esc(lbl) + '"><span class="mini" aria-hidden="true">' + (p.label ? p.label.objects.length + '枠' : '未') + '</span></button>';
+        var state = captureState(p);
+        var lbl = shortId(p.photoId) + '、' + state + (p.label ? '、' + p.label.objects.length + '枠' : '');
+        html += '<button type="button" class="t" data-open="' + p.photoId + '"' + bgStyle(p) + ' aria-label="' + esc(lbl) + '"><span class="mini" data-state="' + state + '" aria-hidden="true">' + state + '</span></button>';
       });
       html += '</div>';
     }
+    html += '<div class="capture-dock"><button id="btn-camera" class="btn primary block big cam-btn" type="button">' + ICO.cam + '<span>' + (list.length ? '次の写真を撮る' : '撮影する') + '</span></button></div>';
     if (sess) html += '<div style="height:16px"></div><button id="btn-end" class="btn block" type="button">この撮影を終える</button>';
     v.innerHTML = html;
   }
@@ -354,7 +370,18 @@
   }
 
   /** 縮小画像・サムネイル・向きの照合・自動枠を作る。原本は触らない。deferPersist=true なら JPEG保存を裏へ回して即表示する */
-  async function prepare(p, blob, deferPersist) {
+  async function previewBitmap(p, blob) {
+    if ((p.orientation || 1) !== 1 || typeof createImageBitmap !== 'function') return null;
+    var sc = Math.min(1, 2048 / Math.max(p.width, p.height));
+    try {
+      return await createImageBitmap(blob, {
+        resizeWidth: Math.max(1, Math.round(p.width * sc)),
+        resizeHeight: Math.max(1, Math.round(p.height * sc)), resizeQuality: 'medium'
+      });
+    } catch (e) { return null; }
+  }
+
+  async function prepare(p, blob, deferPersist, preview) {
     var W = p.width, H = p.height;
     var sc = Math.min(1, 2048 / Math.max(W, H));
     var vw = Math.max(1, Math.round(W * sc)), vh = Math.max(1, Math.round(H * sc));
@@ -363,13 +390,13 @@
     // 向き 1 は createImageBitmap の resize 機能で 24MP フルデコードを回避（省メモリ・高速）。非対応/失敗時は <img> にフォールバック
     if ((p.orientation || 1) === 1 && typeof createImageBitmap === 'function') {
       try {
-        var b0 = await createImageBitmap(blob, { resizeWidth: vw, resizeHeight: vh, resizeQuality: 'medium' });
-        if ((b0.width === vw && b0.height === vh) || (b0.width === W && b0.height === H)) {
+        var b0 = await (preview || previewBitmap(p, blob));
+        if (b0 && ((b0.width === vw && b0.height === vh) || (b0.width === W && b0.height === H))) {
           srcBmp = b0;
           p.sizeCheck = 'ok';
           p.naturalSize = [W, H];
         } else {
-          if (b0.close) b0.close();
+          if (b0 && b0.close) b0.close();
         }
       } catch (e) { /* <img> 経路へフォールバック */ }
     }
@@ -471,9 +498,13 @@
       label: null, labelVersion: 0, labelSentVersion: -1, labelState: 'none', labelErr: null,
       img: { state: 'queued', method: null, uri: null, offset: 0 }, blobDeleted: false, err: null
     };
-    await store.putBlob(photoId, blob);            // まず原本を守る
-    await store.savePhoto(p);
-    try { await prepare(p, blob, deferPersist); } catch (e) { p.prepError = String(e && e.message || e); }
+    var preview = previewBitmap(p, blob);
+    try { await store.addOriginal(p, blob); }
+    catch (e) {
+      preview.then(function (bmp) { if (bmp && bmp.close) bmp.close(); });
+      throw e;
+    }
+    try { await prepare(p, blob, deferPersist, preview); } catch (e) { p.prepError = String(e && e.message || e); }
     await store.savePhoto(p);
     return p;                                       // 送信は、保存して用途が決まってから始まる
   }
@@ -1432,10 +1463,10 @@
         else (pos === 0 ? otherPrefix : otherSub).push(d);
       }
       var matches = recHits.concat(evalPrefix, evalSub, otherPrefix, otherSub);
-      var limit = sheetShowAll ? 200 : 50;
+      var limit = sheetShowAll ? matches.length : 16;
       parts.push('<div class="sheet-sec">' + matches.length + ' 件' + (matches.length > limit ? '（上位' + limit + '件を表示）' : '') + '</div>');
       var end = Math.min(matches.length, limit);
-      for (var j = 0; j < end; j++) parts.push(matches[j].rowHtml);
+      for (var j = 0; j < end; j++) parts.push(catalogRow(matches[j]));
       if (matches.length > limit) {
         parts.push('<button type="button" class="btn block small" id="sheet-more" style="margin:6px 0">残り ' + (matches.length - limit) + ' 件も表示</button>');
       }
@@ -1444,7 +1475,7 @@
         if (suggestions.length) {
           parts.push('<section class="sheet-suggest" aria-labelledby="sheet-suggest-title">' +
             '<h2 class="sheet-sec" id="sheet-suggest-title">もしかして</h2>');
-          suggestions.forEach(function (d) { parts.push(d.rowHtml); });
+          suggestions.forEach(function (d) { parts.push(catalogRow(d)); });
           parts.push('</section>');
         }
       }
@@ -1521,7 +1552,21 @@
     }
   }
 
+  var saving = false;
   async function saveLabel() {
+    if (saving || !labeler || !labeler.img) return;
+    saving = true;
+    var buttons = [$('lb-save'), $('lb-save-top'), $('lb-back')];
+    buttons.forEach(function (b) { b.disabled = true; });
+    try { await commitLabel(); }
+    catch (e) { toast('保存できませんでした。空き容量を確認して、もう一度保存してください。', 5000); }
+    finally {
+      saving = false;
+      buttons.forEach(function (b) { b.disabled = false; });
+    }
+  }
+
+  async function commitLabel() {
     var p = lb.photo;
     if (!p || !labeler) return;
     var boxes = labeler.ordered();
@@ -1596,9 +1641,8 @@
     document.body.classList.remove('lb-open');
     if (labeler) labeler.setImage(null, 0, 0);
     lb.photo = null;
-    if (cinfo.planned > 0) PTP.crops.enqueueBuild(p.photoId);
-    if (p.annot && p.annot.state === 'building') PTP.annot.enqueueBuild(p.photoId);
-    sync.kick(true);
+    // 保存済みの計画を kick が拾う。既存の再試行待ちを新しい写真で解除しない。
+    setTimeout(function () { sync.kick(false); }, 0);
     var note = '';
     if (cinfo.noOriginal) note += '\n原本が端末に無いため、切り出し ' + cinfo.noOriginal + ' 個はPCで作ります。';
     if (cinfo.tooLarge) note += '\n大きすぎる枠 ' + cinfo.tooLarge + ' 個の切り出しはPCで作ります。';
@@ -1809,7 +1853,22 @@
       tick = setTimeout(function () { tick = null; if (currentTab === 'status' || currentTab === 'list') renderCurrent(false); }, 250);
     }
     PTP.on('sync', onSync);
-    PTP.on('photos', function () { updatePill(); if (currentTab !== 'how') renderCurrent(false); });
+    PTP.on('photos', function () {
+      onSync();
+      if (currentTab !== 'capture' || lb.photo) return;
+      // 送信の進捗ごとに撮影ボタンを作り直すとタップ途中で指の下から消える。
+      document.querySelectorAll('#view-capture .t[data-open]').forEach(function (el) {
+        var p = store.photo(el.dataset.open);
+        if (!p) return;
+        var badge = el.querySelector('.mini'), state = captureState(p);
+        if (badge.dataset.state !== state) {
+          badge.dataset.state = state;
+          badge.textContent = state;
+          el.setAttribute('aria-label', shortId(p.photoId) + '、' + state + (p.label ? '、' + p.label.objects.length + '枠' : ''));
+        }
+        if (!el.style.backgroundImage && p.thumb) el.style.backgroundImage = 'url("' + thumbUrl(p) + '")';
+      });
+    });
     PTP.on('sessions', function () { if (currentTab === 'capture') renderCurrent(false); });
     window.addEventListener('online', updatePill);
     window.addEventListener('offline', updatePill);

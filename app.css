@@ -387,7 +387,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 #lb-tablet-count { width: min(100%, 12rem); min-height: 48px; font-size: 16px; }
 .lb-purpose-t { font-weight: 800; font-size: 14px; color: var(--sub); flex: none; }
 .lb-p {
-  flex: 1; min-height: 42px; border: 2px solid var(--line); background: var(--card2, var(--card)); border-radius: 11px;
+  flex: 1; min-height: 46px; border: 2px solid var(--line); background: var(--card2, var(--card)); border-radius: 11px;
   font-weight: 800; font-size: 15px; cursor: pointer; padding: 0 4px;
 }
 .lb-p.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
@@ -432,7 +432,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
   border: 0; background: rgba(40, 40, 40, 0.8); color: #fff; font-size: 22px; font-weight: 800; z-index: 2;
 }
 .sheet.vvfit .sheet-card { height: 100%; max-height: 100%; }
-.sheet.vvfit .sheet-zoom { height: max(112px, 24%); }              /* キーボードが出て低いときは小さく（候補を2〜3件見せる） */
+.sheet.vvfit .sheet-zoom { height: clamp(72px, 18%, 112px); }              /* キーボードが出て低いときは小さく（候補を2〜3件見せる） */
 @media (max-height: 600px) { .sheet-zoom { height: max(112px, 24%); } }
 /* 下へ引いて閉じる。つまみ・拡大の上では縦スワイプでページがスクロールしないようにする（Pointer Events＋touch-action） */
 #sheet .sheet-handle, #sheet .sheet-zoom, #sheet .sheet-zoom canvas { touch-action: none; }
@@ -514,3 +514,28 @@ body.lb-open .toast { top: calc(var(--sat) + 58px); bottom: auto; }
 }
 
 .vh { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; clip: rect(0 0 0 0); pointer-events: none; }
+
+/* 片手で連続撮影。終了操作との間を空け、短い画面では本文だけスクロールする。 */
+#view-capture:not([hidden]) { display: flex; flex-direction: column; padding-bottom: 0; }
+#view-capture > * { flex: none; }
+.capture-dock {
+  order: 1; margin-top: auto; position: sticky; bottom: 0; z-index: 2;
+  background: var(--bg); padding: 10px 0 12px; border-top: 1px solid var(--line);
+}
+.capture-dock .cam-btn { margin: 0; min-height: 60px; }
+body:has(#view-capture:not([hidden])):not(.lb-open) .toast { bottom: calc(var(--tab-h) + var(--sab) + 94px); }
+.t .mini { padding: 3px 5px; }
+.t .mini[data-state="再試行待ち"], .t .mini[data-state="要確認"] { background: #a02d13; }
+.t .mini[data-state="未送信"] { background: #764100; }
+.t .mini[data-state="到着済み"] { background: #126340; }
+.sheet.vvfit .sheet-card { padding-bottom: 0; }
+.sheet.vvfit .sheet-sec { margin: 4px; }
+.sheet.vvfit .drug { padding-block: 8px; min-height: 46px; margin-bottom: 4px; }
+@media (max-width: 375px) {
+  .lb-tools { gap: 4px; }
+  .lb-tools .tool { padding-inline: 6px; min-width: 44px; }
+  .lb-p { font-size: 14px; }
+  .lb-foot .btn { padding-inline: 10px; }
+}
+
+#sheet-q::-webkit-search-cancel-button { -webkit-appearance: none; }

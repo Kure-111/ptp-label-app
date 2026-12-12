@@ -492,7 +492,7 @@
 
   // ------------------------------------------------------------ 順番決め・ループ
   function ready(err) { return !err || err.nextAt <= now(); }
-  function oldestFirst() { return store.photos().slice().reverse(); }
+  function oldestFirst() { return store.photos().reverse(); }
   function pickImage() {
     return oldestFirst().find(function (p) { return !held(p) && !waiting(p) && !p.relocate && p.img.state !== 'verified' && ready(p.err); }) || null;
   }
@@ -668,16 +668,11 @@
       });
       if (blocked && blocked.kind !== 'auth') blocked = null;
     }
-    // 未作成（state='building'）の切り出しがあれば裏で順次作成する（オフライン・再起動後も再開）
-    if (PTP.crops && PTP.crops.enqueueBuild) {
-      oldestFirst().forEach(function (p) {
-        if (cropsOf(p).some(function (c) { return c.state === 'building'; })) PTP.crops.enqueueBuild(p.photoId);
-      });
-    }
-    // 未作成（state='building'）の枠つき画像があれば裏で順次作成する
-    if (PTP.annot && PTP.annot.enqueueBuild) {
-      oldestFirst().forEach(function (p) { if (annotOf(p) && annotOf(p).state === 'building') PTP.annot.enqueueBuild(p.photoId); });
-    }
+    // 再起動時も同じ走査で両方の生成待ちを復旧する。
+    oldestFirst().forEach(function (p) {
+      if (PTP.crops && cropsOf(p).some(function (c) { return c.state === 'building'; })) PTP.crops.enqueueBuild(p.photoId);
+      if (PTP.annot && annotOf(p) && annotOf(p).state === 'building') PTP.annot.enqueueBuild(p.photoId);
+    });
     pump('move'); pump('image'); pump('label'); pump('crop'); pump('annot');
     sweep();
     PTP.emit('sync', {});
