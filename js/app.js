@@ -217,13 +217,21 @@
   function shortId(id) { var m = /^(\d{8})_(\d{2})(\d{2})(\d{2})_([0-9a-z]{4})_(\d+)$/.exec(id); return m ? m[2] + ':' + m[3] + ' #' + m[6] : id; }
 
   // ------------------------------------------------------------ 撮影画面
+  function connectionBanner(s) {
+    var rejected = s.blocked && s.blocked.kind === 'auth';
+    if (s.configured && !rejected) return '';
+    var standalone = navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
+    var title = rejected ? '合言葉が違います。' : standalone ? 'このホーム画面アプリは未接続です。' : '合言葉リンクから開いてください';
+    var note = rejected ? '研究者にリンクをもらい直してください。届いたリンクはこの画面で取り込めます。' :
+      standalone ? 'Safariで設定済みでも、ホーム画面から開いたアプリでは初回に設定が必要です。' : '研究者にもらったリンクをこの画面に貼り付けることもできます。';
+    return bannerHtml(rejected ? 'err' : 'warn', '<b>' + title + '</b><br>' + note +
+      '<br><button type="button" class="btn small setup-action" data-setup-open aria-haspopup="dialog">合言葉リンクを取り込む</button>');
+  }
+
   function renderCapture() {
     var v = $('view-capture');
     var sess = activeSession();
-    var html = '';
-    if (!settings.configured()) {
-      html += bannerHtml('warn', '<b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。<br>撮影とラベル付けはこの端末に貯まり、リンクを開くと自動で送ります。');
-    }
+    var html = connectionBanner(sync.summary());
     var list = sess ? photosOf(sess.key) : [];
     var labeled = list.filter(function (p) { return p.label; }).length;
     html += '<div class="card"><div class="sub">いまの撮影</div>';
@@ -574,11 +582,10 @@
     var v = $('view-status');
     var s = sync.summary();
     var html = '';
-    if (s.blocked && s.blocked.kind === 'auth') html += bannerHtml('err', '<b>合言葉が違います。</b> 研究者にリンクをもらい直してください。新しいリンクを開くと、自動で送信を再開します。');
+    html += connectionBanner(s);
     if (s.blocked && s.blocked.kind === 'app_outdated') html += bannerHtml('err', '<b>アプリが古くなりました。</b>' + esc(s.blocked.message) + '<br>写真は端末に残っています。');
     if (s.held) html += bannerHtml('warn', '<b>保留の写真が ' + s.held + ' 枚あります。</b>廃止した用途（未定）で撮った写真なので、送りません。端末には残っています。研究者に相談してください。');
-    if (!s.configured) html += bannerHtml('warn', '<b>合言葉リンクから開いてください</b>（研究者にもらったリンク）。写真は端末に保存されています。');
-    else if (!s.online) html += bannerHtml('warn', 'オフラインです。つながると自動で続きから送ります。');
+    if (s.configured && !s.online) html += bannerHtml('warn', 'オフラインです。つながると自動で続きから送ります。');
     var pct = s.bytesTotal ? Math.round(100 * s.bytesSent / s.bytesTotal) : 100;
     html += '<div class="card"><div class="stat-grid"><div class="stat-box"><div class="n" style="color:var(--ok)">' + s.sent + '</div><div class="l">✓ 送信済み（枚）</div></div>';
     html += '<div class="stat-box"><div class="n" style="color:var(--accent)">' + s.unsent + '</div><div class="l">↑ 未送信（枚）</div></div>';
@@ -1568,7 +1575,48 @@
   }
 
   // ------------------------------------------------------------ 起動・イベント結線
+  function wireSetupDialog() {
+    var dialog = $('setup-dialog'), input = $('setup-link'), error = $('setup-error');
+
+    function clearError() {
+      error.hidden = true;
+      error.textContent = '';
+      input.removeAttribute('aria-invalid');
+      input.removeAttribute('aria-describedby');
+    }
+
+    $('setup-close').addEventListener('click', function () { dialog.close(); });
+    dialog.addEventListener('close', function () {
+      input.value = '';
+      clearError();
+    });
+    input.addEventListener('input', clearError);
+    $('setup-form').addEventListener('submit', function (e) {
+      e.preventDefault();
+      var hash = '';
+      try {
+        var url = new URL(input.value.trim());
+        var appPath = location.pathname.replace(/index\.html$/, '');
+        if (url.origin === location.origin && url.pathname.replace(/index\.html$/, '') === appPath) hash = url.hash;
+      } catch (ex) { /* URL の形式でない */ }
+      if (!/^#(?:k|setup)=[A-Za-z0-9_-]+$/.test(hash) || !applySetup(hash)) {
+        error.hidden = false;
+        error.textContent = '設定リンクを読み取れませんでした。アプリのURL全体を貼り付けてください。';
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', error.id);
+        input.focus();
+        return;
+      }
+      dialog.close();
+      updatePill();
+      renderCurrent(true);
+      verifyPass();
+      toast('設定しました');
+    });
+  }
+
   function wire() {
+    wireSetupDialog();
     document.querySelectorAll('#tabbar .tab').forEach(function (b) {
       b.addEventListener('click', function () { showTab(b.dataset.tab); });
     });
@@ -1576,8 +1624,9 @@
     $('pill').addEventListener('click', function () { showTab('status'); });
 
     document.body.addEventListener('click', function (e) {
-      var t = e.target.closest('[data-go],[data-open],[data-back],[data-lstate],#btn-camera,#btn-library,#btn-end,#btn-resend,#btn-save-conn,#btn-import,#btn-copylink,#btn-reset-method,#admin-close');
+      var t = e.target.closest('[data-go],[data-open],[data-back],[data-lstate],[data-setup-open],#btn-camera,#btn-library,#btn-end,#btn-resend,#btn-save-conn,#btn-import,#btn-copylink,#btn-reset-method,#admin-close');
       if (!t) return;
+      if (t.hasAttribute('data-setup-open')) { $('setup-dialog').showModal(); return; }
       if (t.dataset.go) { showTab(t.dataset.go); return; }
       if (t.dataset.back) { showTab(prevTab); return; }
       if (t.dataset.open) { openLabeler(t.dataset.open); return; }

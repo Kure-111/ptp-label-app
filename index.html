@@ -126,6 +126,19 @@
   </div>
 </div>
 
+<dialog id="setup-dialog" class="dialog-card" aria-labelledby="setup-title">
+  <form id="setup-form" method="dialog">
+    <h1 id="setup-title">合言葉リンクを取り込む</h1>
+    <label class="field" for="setup-link">研究者から届いたリンクを貼り付け</label>
+    <input id="setup-link" type="password" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" required autofocus>
+    <p id="setup-error" class="sub" role="alert" hidden></p>
+    <div class="dialog-btns">
+      <button id="setup-close" class="btn" type="button">閉じる</button>
+      <button class="btn primary" type="submit">取り込む</button>
+    </div>
+  </form>
+</dialog>
+
 <!-- 確認ダイアログ・トースト -->
 <div id="dialog" class="overlay dialog" hidden>
   <div class="dialog-card" role="alertdialog" aria-modal="true" aria-labelledby="dialog-msg">

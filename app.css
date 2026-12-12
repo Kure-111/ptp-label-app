@@ -480,6 +480,15 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .dialog-msg { white-space: pre-wrap; margin-bottom: 18px; font-size: 17px; line-height: 1.5; }
 .dialog-btns { display: flex; gap: 10px; }
 .dialog-btns .btn { flex: 1; }
+.setup-action { margin-top: 8px; }
+#setup-dialog {
+  width: min(420px, calc(100% - 32px)); max-height: calc(100% - 32px);
+  color: var(--text); overscroll-behavior: contain;
+}
+#setup-dialog::backdrop { background: rgba(0, 0, 0, 0.5); overflow: hidden; overscroll-behavior: contain; }
+#setup-title { font-size: 20px; margin: 0; }
+#setup-form .dialog-btns { margin-top: 14px; }
+#setup-error { color: var(--err); }
 .toast {
   pointer-events: none;
   white-space: pre-line; position: fixed; left: 50%; bottom: calc(var(--tab-h) + var(--sab) + 18px);
