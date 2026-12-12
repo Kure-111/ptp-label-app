@@ -455,6 +455,7 @@ input:focus, textarea:focus, select:focus { border-color: var(--accent); box-sha
 .sheet-tabs { display: flex; gap: 8px; padding: 0 14px 8px; flex: none; }
 .sheet-list { flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 0 12px 20px; }
 .sheet-sec { font-size: 13px; font-weight: 800; color: var(--sub); margin: 12px 4px 6px; letter-spacing: 0.02em; }
+.sheet-suggest .drug { border-color: var(--accent-line); }
 .recent-grid { display: flex; flex-wrap: wrap; gap: 7px; margin-bottom: 6px; }
 .drug {
   display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;

@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   var PTP = (window.PTP = window.PTP || {});
-  PTP.VERSION = '1.8.1';
+  PTP.VERSION = '1.8.2';
 
   function pad(n, w) {
     var s = String(n);
@@ -37,6 +37,13 @@
     try { s = s.normalize('NFKC'); } catch (e) { /* 古い環境 */ }
     s = s.toLowerCase().replace(/[\s　]+/g, '');
     return s.replace(/[ァ-ヶ]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0x60); });
+  }
+
+  /** 候補に限り、かなの濁点・半濁点と小書きの違いを吸収する。 */
+  var LARGE_KANA = { 'ぁ': 'あ', 'ぃ': 'い', 'ぅ': 'う', 'ぇ': 'え', 'ぉ': 'お', 'っ': 'つ', 'ゃ': 'や', 'ゅ': 'ゆ', 'ょ': 'よ', 'ゎ': 'わ' };
+  function foldDrugKana(normalized) {
+    return normalized.normalize('NFD').replace(/[\u3099\u309a]/g, '')
+      .replace(/[ぁぃぅぇぉっゃゅょゎ]/g, function (c) { return LARGE_KANA[c]; });
   }
 
   function median(a) {
@@ -170,7 +177,7 @@
 
   PTP.util = {
     pad: pad, isoLocal: isoLocal, ymd: ymd, hms: hms, randHex: randHex,
-    normalizeQuery: normalizeQuery, orderBoxes: orderBoxes, median: median,
+    normalizeQuery: normalizeQuery, foldDrugKana: foldDrugKana, orderBoxes: orderBoxes, median: median,
     fmtBytes: fmtBytes, esc: esc, b64urlEncode: b64urlEncode, b64urlDecode: b64urlDecode,
     sleep: sleep, sha256Hex: sha256Hex, utf8Len: utf8Len,
     normPurpose: normPurpose, isRetiredPurpose: isRetiredPurpose, hasCrops: hasCrops, imagePath: imagePath, PURPOSE_LIST: PURPOSE_LIST,

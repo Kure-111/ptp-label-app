@@ -12,7 +12,7 @@
     { k: '学習用', d: 'AIに覚えさせる' }
   ];
 
-  var DRUGS = [];            // {priority,label,cohort,n,is41,rowHtml}
+  var DRUGS = [];            // {priority,label,cohort,n,kana,is41,rowHtml}
   var DRUG_BY_P = {};
   var DRUG_41_HTML = '';
   var currentTab = 'capture';
@@ -99,9 +99,10 @@
     }).then(function (list) {
       DRUGS = list.map(function (d) {
         var is41 = d.cohort === 'existing_41';
+        var n = U.normalizeQuery(d.label);
         return {
           priority: d.priority, label: d.label, cohort: d.cohort, is41: is41,
-          n: U.normalizeQuery(d.label),
+          n: n, kana: U.foldDrugKana(n),
           rowHtml: buildDrugRowHtml(d.label, is41 ? '★ 評価' : '', 'data-kind="catalog" data-p="' + d.priority + '"')
         };
       });
@@ -1355,6 +1356,31 @@
   function drugRow(label, tag, attrs, cls) {
     return buildDrugRowHtml(label, tag, attrs, cls);
   }
+  // 濁点などを読み替える場合も、数字は別の規格の一部と誤認しない。
+  function suggestedPosition(name, query) {
+    var leftNumber = /^\d/.test(query), rightNumber = /\d$/.test(query);
+    for (var pos = name.indexOf(query); pos >= 0; pos = name.indexOf(query, pos + 1)) {
+      if (leftNumber && /[\d.]/.test(name.charAt(pos - 1))) continue;
+      if (rightNumber && /[\d.]/.test(name.charAt(pos + query.length))) continue;
+      return pos;
+    }
+    return -1;
+  }
+
+  function drugSuggestions(query) {
+    if (!/[ぁ-ゖ].*[ぁ-ゖ]/.test(query)) return [];
+    var kana = U.foldDrugKana(query);
+    var prefix = [], other = [];
+    for (var i = 0; i < DRUGS.length; i++) {
+      var d = DRUGS[i];
+      if (sheetFilter === 'eval41' && !d.is41) continue;
+      var pos = suggestedPosition(d.kana, kana);
+      if (pos === 0) prefix.push(d);
+      else if (pos > 0) other.push(d);
+    }
+    return prefix.concat(other).slice(0, 6);
+  }
+
   var sheetShowAll = false;
   function renderSheet(query, showAll) {
     sheetShowAll = !!showAll;
@@ -1412,6 +1438,15 @@
       for (var j = 0; j < end; j++) parts.push(matches[j].rowHtml);
       if (matches.length > limit) {
         parts.push('<button type="button" class="btn block small" id="sheet-more" style="margin:6px 0">残り ' + (matches.length - limit) + ' 件も表示</button>');
+      }
+      if (!matches.length) {
+        var suggestions = drugSuggestions(nq);
+        if (suggestions.length) {
+          parts.push('<section class="sheet-suggest" aria-labelledby="sheet-suggest-title">' +
+            '<h2 class="sheet-sec" id="sheet-suggest-title">もしかして</h2>');
+          suggestions.forEach(function (d) { parts.push(d.rowHtml); });
+          parts.push('</section>');
+        }
       }
       var free = String(query).trim();
       parts.push('<div class="sheet-sec">一覧に無いとき</div>', drugRow('「' + free + '」を一覧に無い薬剤として入力', '', 'data-kind="free" data-name="' + esc(free) + '"', 'free'));
