@@ -97,8 +97,10 @@
         var r = fn(t.objectStore(store));
         if (r && 'onsuccess' in r) r.onsuccess = function () { res = r.result; };
         t.oncomplete = function () { resolve(res); };
-        t.onerror = function () { reject(t.error); };
-        t.onabort = function () { reject(t.error || new Error('abort')); };
+        // Safari ではリクエストの error が先に伝播し、この時点の t.error は null の場合がある。
+        var requestError;
+        t.onerror = function (event) { requestError = event.target && event.target.error; };
+        t.onabort = function () { reject(requestError || t.error || new Error('端末内の保存処理が中断されました。')); };
       });
     });
   }
@@ -157,7 +159,14 @@
     },
     savePhoto: function (p) {
       photos.set(p.photoId, p);
-      return tx('photos', 'readwrite', function (s) { return s.put(p); }).then(function () {
+      return tx('photos', 'readwrite', function (s) { return s.put(p); }).catch(function (err) {
+        // 再起動後に読み出した Blob を再保存できない場合も、送信位置と正解は記録する。
+        // 原本と表示用画像は別ストアに残し、メモリ上のサムネイルも維持する。
+        if (!p.thumb || (err && err.name === 'ConstraintError')) throw err;
+        return tx('photos', 'readwrite', function (s) {
+          return s.put(Object.assign({}, p, { thumb: null }));
+        });
+      }).then(function () {
         PTP.emit('photos', { photoId: p.photoId });
         return p;
       });

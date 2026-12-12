@@ -139,7 +139,15 @@
    * 一度も通ったことがない場合も、2回続けて失敗し、かつ GAS には届くときだけ CORS 等と判断する。
    * T は送る物（写真または切り出し）の「送信の窓口」: {u: 状態(uri/offset/method/state/corsSuspect), save(), create(total), callA(offset,total,data), progress(ratio)}
    */
+  function uploadError(e) {
+    if (e && e.kind) return e;
+    if (e && e.name === 'QuotaExceededError') return mkErr('storage', '端末の空き容量を確保してから、今すぐ送信するを押してください。');
+    if (e && e.message) return e;
+    return mkErr('unknown', '送信処理が中断されました。写真は端末に残っています。再試行します。');
+  }
+
   function classify(e, T) {
+    e = uploadError(e);
     if (e.kind !== 'net' || e.status !== 0) return Promise.resolve(e);
     if (navigator.onLine === false) return Promise.resolve(e);
     var s = settings.get();
@@ -237,7 +245,7 @@
         T.progress(u.offset / total);
         return T.save().then(loop);
       }, function (e) {
-        if (e.kind === 'session_lost' && ++lost <= 3) {
+        if (e && e.kind === 'session_lost' && ++lost <= 3) {
           u.offset = 0;
           return T.save().then(loop);
         }
@@ -251,7 +259,7 @@
   function sendBlob(T, blob) {
     if (settings.effectiveMethod() === 'B') {
       return uploadB(T, blob).catch(function (e) {
-        if (e.kind === 'cors' && settings.get().method === 'auto') {
+        if (e && e.kind === 'cors' && settings.get().method === 'auto') {
           settings.set({ learnedMethod: 'A', learnedFor: settings.get().gasUrl });
           T.u.uri = null; T.u.offset = 0; T.u.method = null;
           return uploadA(T, blob);
@@ -559,6 +567,7 @@
     });
   }
   function handleError(target, field, e, save) {
+    e = uploadError(e);
     if (e.kind === 'config') return Promise.resolve();
     if (e.kind === 'auth') {
       blocked = { kind: 'auth', message: e.message };
@@ -638,6 +647,8 @@
     }, function () {
       running[kind] = false;
       if (kind === 'image' || kind === 'label' || kind === 'annot') busyPhoto[kind] = null;
+      PTP.emit('sync', {});
+      scheduleNext();
     });
   }
 
