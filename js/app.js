@@ -593,6 +593,9 @@
       });
       html += '</div>';
     }
+    if (photos.some(function (p) { return !p.blobDeleted; })) {
+      html += '<button class="btn block" type="button" id="batch-open" aria-haspopup="dialog">原本をまとめて保存</button>';
+    }
     if (!shown.length) {
       html += '<div class="empty">' + (base.length ? '条件に合う写真はありません。' : 'まだ写真がありません。<br>「撮影」タブから撮影を始めてください。') + '</div>';
     } else {
@@ -1716,7 +1719,103 @@
     }
   }
 
+  function openBatch() {
+    var photos = store.photos().filter(function (p) { return !p.blobDeleted; });
+    var today = U.ymd(new Date());
+    function day(p) { return p.photoId.slice(0, 8); }
+    var dates = Array.from(new Set(photos.map(day))).sort().reverse();
+    var box = document.createElement('dialog');
+    box.id = 'batch';
+    box.setAttribute('aria-label', '原本をまとめて保存');
+    box.innerHTML = '<div class="row between"><b>原本をまとめて保存</b><button class="btn" id="batch-close">閉じる</button></div>' +
+      '<select id="batch-date" aria-label="撮影日"><option value="">全撮影日</option></select>' +
+      '<div class="dialog-btns"><button class="btn" id="batch-all">全選択</button><button class="btn" id="batch-none">全解除</button></div>' +
+      '<div id="batch-grid"></div><div role="status" id="batch-note"></div>' +
+      '<button class="btn primary block" id="batch-share" disabled>準備中…</button>';
+    document.body.appendChild(box);
+    var date = $('batch-date'), grid = $('batch-grid'), note = $('batch-note'), share = $('batch-share');
+    var close = $('batch-close'), all = $('batch-all'), none = $('batch-none');
+    var generation = 0, files = [], batch = [], sending = false;
+    dates.forEach(function (d) {
+      date.add(new Option((d === today ? '今日 · ' : '') + d.slice(0,4) + '/' + d.slice(4,6) + '/' + d.slice(6), d));
+    });
+    date.value = dates.includes(today) ? today : '';
+    function draw() {
+      grid.innerHTML = photos.filter(function (p) { return !date.value || date.value === day(p); }).map(function (p) {
+        return '<label><span' + bgStyle(p) + '></span><input type="checkbox" value="' + esc(p.photoId) + '">' +
+          esc(day(p).slice(4,6) + '/' + day(p).slice(6) + ' ' + shortId(p.photoId)) + '</label>';
+      }).join('');
+      grid.scrollTop = 0;
+      selectAll(!!date.value);
+    }
+    function selectAll(on) {
+      grid.querySelectorAll('input').forEach(function (el) { el.checked = on; });
+      prepareBatch();
+    }
+    // 共有ボタンのタップ時に同期的に share を呼べるよう、先頭の最大10枚だけ先読みする。
+    async function prepareBatch(message) {
+      var token = ++generation;
+      var selected = Array.from(grid.querySelectorAll('input:checked'));
+      files = [];
+      batch = selected.slice(0, 10);
+      share.disabled = true;
+      share.textContent = batch.length ? '準備中…' : '写真を選択';
+      note.textContent = message || '全セッションの端末内原本が対象です。撮影日を変えると選択が切り替わります。';
+      if (!batch.length) return;
+      try {
+        var loaded = await Promise.all(batch.map(async function (el) {
+          var blob = await store.getBlob(el.value);
+          if (!blob) throw new Error();
+          return new File([blob], el.value + '.jpg', {type:'image/jpeg'});
+        }));
+        if (token !== generation) return;
+        if (!navigator.share || !navigator.canShare || !navigator.canShare({files:loaded})) {
+          note.textContent = 'この組み合わせは共有できません。枚数を減らすか、一覧から1枚ずつ保存してください。';
+          share.textContent = '共有できません';
+          return;
+        }
+        files = loaded;
+        note.textContent = (message || '') + '共有画面で「画像を保存」を選んでください。最大10枚ずつ共有します。';
+        share.textContent = selected.length + '枚中 ' + files.length + '枚を共有';
+        share.disabled = false;
+      } catch (e) {
+        if (token !== generation) return;
+        note.textContent = '原本を読み込めません。選択を減らしてお試しください。';
+        share.textContent = '準備できません';
+      }
+    }
+    date.onchange = draw;
+    grid.onchange = function () { prepareBatch(); };
+    all.onclick = function () { selectAll(true); };
+    none.onclick = function () { selectAll(false); };
+    close.onclick = function () { box.close(); };
+    box.oncancel = function (e) { if (sending) e.preventDefault(); };
+    box.onclose = function () { generation++; files = []; box.remove(); };
+    share.onclick = async function () {
+      if (sending || !files.length) return;
+      function lock(on) {
+        sending = on;
+        grid.inert = on;
+        close.disabled = date.disabled = all.disabled = none.disabled = share.disabled = on;
+      }
+      lock(true);
+      try {
+        await navigator.share({files:files});
+      } catch (e) {
+        note.textContent = e && e.name === 'AbortError' ? '共有を中止しました。同じ選択で再試行できます。' : '共有できませんでした。枚数を減らして再試行してください。';
+        return;
+      } finally { lock(false); }
+      batch.forEach(function (el) { el.checked = false; });
+      prepareBatch(batch.length + '枚を共有しました。「写真」で保存を確認してください。');
+    };
+    draw();
+    box.showModal();
+  }
+
   function wire() {
+    $('view-list').addEventListener('click', function (e) {
+      if (e.target.closest('#batch-open')) openBatch();
+    });
     $('view-list').addEventListener('click', function (e) {
       var button = e.target.closest('[data-original]');
       if (button) exportOriginal(button.dataset.original);
