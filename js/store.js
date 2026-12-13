@@ -9,7 +9,7 @@
   // 研究者の GAS（API）。URL は秘密ではない（合言葉で守る）ので既定値として固定する。
   var DEFAULT_GAS_URL = 'https://script.google.com/macros/s/AKfycbyB--3upUVedts9tX8D7E31Smw_NlZnSZRH9UTRDK_9ZcKlJ6vW2iVEj4pMm3OnMKyRTw/exec';
   var defaults = {
-    gasUrl: DEFAULT_GAS_URL, pass: '', photographer: '', autoDelete: true,
+    gasUrl: DEFAULT_GAS_URL, pass: '', photographer: '', autoDelete: false,
     method: 'auto',          // auto | B | A
     learnedMethod: null,     // auto のとき、この GAS では A が必要と分かった場合に 'A'
     learnedFor: '',          // learnedMethod を学んだ GAS URL
@@ -21,6 +21,12 @@
     var o = {};
     try { o = JSON.parse(localStorage.getItem(SKEY) || '{}') || {}; } catch (e) { o = {}; }
     cache = Object.assign({}, defaults, o);
+    // 1.9.1以前は自動削除が既定だった。更新時も送信キュー再開前に一度だけ解除する。
+    if (!cache.originalRetentionV1) {
+      cache.autoDelete = false;
+      cache.originalRetentionV1 = true;
+      persist();
+    }
     if (!cache.gasUrl) cache.gasUrl = DEFAULT_GAS_URL;
     if (!cache.deviceId) {
       cache.deviceId = U.randHex(4);

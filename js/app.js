@@ -600,8 +600,11 @@
       shown.slice(0, 120).forEach(function (p) {
         var ls = labelStatus(p), is = imgStatus(p), cs = cropStatus(p), as = annotStatus(p);
         var aria = shortId(p.photoId) + '、' + (p.label ? p.label.objects.length + '物体' : 'ラベル未入力') + '、' + is.t + '、' + ls.t;
-        html += '<button type="button" class="photo-card" data-open="' + p.photoId + '" aria-label="' + esc(aria) + '"><div class="img"' + bgStyle(p) + '></div><div class="meta"><b>' + esc(shortId(p.photoId)) + '</b> ';
+        html += '<div style="min-width:0"><button type="button" style="width:100%" class="photo-card" data-open="' + p.photoId + '" aria-label="' + esc(aria) + '"><div class="img"' + bgStyle(p) + '></div><div class="meta"><b>' + esc(shortId(p.photoId)) + '</b> ';
         html += '<span class="sub">' + (p.label ? p.label.objects.length + ' 物体' : '未保存') + '</span><div class="chips"><span class="chip purpose-chip">' + esc(p.purpose || '用途 未選択') + '</span>' + chip(is) + chip(ls) + (cs ? chip(cs) : '') + (as ? chip(as) : '') + '</div></div></button>';
+        html += p.blobDeleted ? '<div class="sub">端末の原本なし</div>' :
+          '<button type="button" class="btn block" style="margin-top:4px;min-height:44px" data-original="' + p.photoId + '">原本を保存・共有</button>';
+        html += '</div>';
       });
       html += '</div>';
       if (shown.length > 120) html += '<p class="sub" style="text-align:center">新しい 120 枚を表示しています</p>';
@@ -657,7 +660,7 @@
     html += '<div class="sub" style="margin-top:6px">ホーム画面に追加したアプリは、Safari とは別の保存領域になります。リンクを Safari で開いたあと、ここに貼り付けても取り込めます。</div>';
     html += '<div style="height:10px"></div><button id="btn-copylink" class="btn small" type="button"' + (settings.configured() ? '' : ' disabled') + '>リンクを作る（QR・コピー）</button><div id="admin-qr" style="margin-top:12px" hidden></div></div>';
 
-    html += '<div class="card"><h2>撮影</h2><div class="switch-row"><div><b>届いたら端末から原本を消す</b><div class="sub">到着確認のあとだけ消します（縮小画像は残るので、あとからラベルを直せます）</div></div><input type="checkbox" id="set-autodel"' + (s.autoDelete ? ' checked' : '') + '></div>';
+    html += '<div class="card"><h2>撮影</h2><div class="switch-row"><div><b>届いたら端末から原本を消す</b><div class="sub">通常はオフ。オンにすると送信済みの過去の原本も削除します。</div></div><input type="checkbox" id="set-autodel"' + (s.autoDelete ? ' checked' : '') + '></div>';
     html += '<label class="field" for="set-method">送信方式</label><select id="set-method">';
     [['auto', '自動（まず直接送信、だめならGAS経由）'], ['B', 'B: 直接送信のみ'], ['A', 'A: GAS経由のみ']].forEach(function (o) {
       html += '<option value="' + o[0] + '"' + (s.method === o[0] ? ' selected' : '') + '>' + o[1] + '</option>';
@@ -775,7 +778,7 @@
       '<text class="b" x="180" y="34" text-anchor="middle">iPhone（このアプリ）</text>' +
       '<text class="s" x="180" y="56" text-anchor="middle">撮影 → 枠・薬剤名 → 用途を選んで保存</text>' +
       '<text class="s" x="180" y="76" text-anchor="middle">撮った写真はすぐ端末内に保存</text>' +
-      '<text class="s" x="180" y="94" text-anchor="middle">（アプリを閉じても消えません）</text>' +
+      '<text class="s" x="180" y="94" text-anchor="middle">（サイトデータ消去に注意）</text>' +
       '<rect class="node" x="8" y="214" width="150" height="86" rx="16"/>' +
       '<text class="b" x="83" y="240" text-anchor="middle">研究者のGAS</text>' +
       '<text class="s" x="83" y="260" text-anchor="middle">合言葉の確認</text><text class="s" x="83" y="278" text-anchor="middle">送り先の発行</text>' +
@@ -792,11 +795,11 @@
       '</svg>';
     var steps = '<svg viewBox="0 0 360 440" role="img" aria-label="アプリを閉じたときの流れ">' +
       '<line x1="30" y1="34" x2="30" y2="366" stroke="var(--line)" stroke-width="3"/>' +
-      [['撮影', '撮った瞬間に端末へ保存します（消えません）', 'accent'],
+      [['撮影', '撮影した写真をこの端末のアプリ内に保存します', 'accent'],
        ['保存して送信', '用途を選んで保存すると、裏で送り始めます', 'accent'],
        ['閉じる・画面ロック', 'iPhoneの制限で、送信はここで一時停止', 'warn'],
        ['次に開く', '届いた所の続きから自動で再開します', 'accent'],
-       ['到着確認 → 端末から削除', 'ドライブに届いたと確認できてから消します', 'ok']
+       ['到着確認 → 原本を保持', '初期設定では送信後もアプリ内に残ります', 'ok']
       ].map(function (s, i) {
         var y = 34 + i * 83;
         return '<circle cx="30" cy="' + y + '" r="14" class="node ' + s[2] + '"/><text class="b" x="30" y="' + (y + 5) + '" text-anchor="middle">' + (i + 1) + '</text>' +
@@ -1694,7 +1697,30 @@
     });
   }
 
+  async function exportOriginal(id) {
+    try {
+      var blob = await store.getBlob(id);
+      if (!blob) { toast('この端末に原本がありません。'); return; }
+      var file = new File([blob], id + '.jpg', { type: 'image/jpeg' });
+      if (navigator.share && navigator.canShare && navigator.canShare({files:[file]})) {
+        await navigator.share({files:[file]});
+        return;
+      }
+      var link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = file.name;
+      link.click();
+      setTimeout(function () { URL.revokeObjectURL(link.href); }, 60000);
+    } catch (err) {
+      if (!err || err.name !== 'AbortError') toast('原本を保存できませんでした。端末の空き容量や共有設定をご確認ください。');
+    }
+  }
+
   function wire() {
+    $('view-list').addEventListener('click', function (e) {
+      var button = e.target.closest('[data-original]');
+      if (button) exportOriginal(button.dataset.original);
+    });
     wireSetupDialog();
     document.querySelectorAll('#tabbar .tab').forEach(function (b) {
       b.addEventListener('click', function () { showTab(b.dataset.tab); });
